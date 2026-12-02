@@ -126,6 +126,29 @@
         .join(' · ');
     }
 
+    function getStandardOctave(keySize) {
+      return keySize === 22 ? 3 : 4;
+    }
+
+    function describeOctaveShift(info) {
+      const diff = info.baseOctave - getStandardOctave(info.keySize);
+      if (diff === 0) {
+        return { kind: 'normal', label: '标准音调' };
+      }
+      if (diff < 0) {
+        return {
+          kind: 'low',
+          label: diff === -1 ? '↓ 低八度 (-1)' : '↓↓ 低' + Math.abs(diff) + '个八度 (' + diff + ')',
+        };
+      }
+      return {
+        kind: 'high',
+        label: diff === 1 ? '↑ 高八度 (+1)' : '↑↑ 高' + diff + '个八度 (+' + diff + ')',
+      };
+    }
+
+    let rangeInitialized = false;
+
     function handleRangeChange(info) {
       $('rangeIndicator').textContent = info.startName + ' – ' + info.endName + ' · ' + info.keySize + '键';
       prefs.keySize = info.keySize;
@@ -135,6 +158,21 @@
       const maxOctave = info.keySize === 22 ? 4 : info.keySize === 15 ? 5 : 6;
       $('octaveDownBtn').disabled = info.baseOctave <= 2;
       $('octaveUpBtn').disabled = info.baseOctave >= maxOctave;
+
+      const status = describeOctaveShift(info);
+      const badge = $('octaveStatusBadge');
+      badge.textContent = status.label;
+      badge.className = 'octave-badge is-' + status.kind;
+      if (rangeInitialized) {
+        // Re-trigger pop animation so shift feels unmistakable
+        void badge.offsetWidth;
+        badge.classList.add('pop');
+      }
+      rangeInitialized = true;
+
+      $('octaveResetBtn').hidden = status.kind === 'normal';
+      $('octaveDownBtn').classList.toggle('is-low', status.kind === 'low');
+      $('octaveUpBtn').classList.toggle('is-high', status.kind === 'high');
 
       syncKeySizeButtons(info.keySize);
       if (currentMode === 'practice') {
@@ -418,8 +456,25 @@
     $('settingsRainbowBtn').addEventListener('click', () => syncRainbow(!prefs.rainbow));
 
     // Octave shift
-    $('octaveDownBtn').addEventListener('click', () => keyboard.shiftOctave(-1));
-    $('octaveUpBtn').addEventListener('click', () => keyboard.shiftOctave(1));
+    function notifyOctaveChange() {
+      const info = keyboard.getRangeInfo();
+      const status = describeOctaveShift(info);
+      showToast('当前：' + status.label + '（' + info.startName + ' – ' + info.endName + '）');
+    }
+
+    $('octaveDownBtn').addEventListener('click', () => {
+      if (keyboard.shiftOctave(-1)) notifyOctaveChange();
+    });
+    $('octaveUpBtn').addEventListener('click', () => {
+      if (keyboard.shiftOctave(1)) notifyOctaveChange();
+    });
+    $('octaveResetBtn').addEventListener('click', () => {
+      const std = getStandardOctave(prefs.keySize);
+      if (prefs.baseOctave !== std) {
+        keyboard.setOptions({ baseOctave: std });
+        notifyOctaveChange();
+      }
+    });
 
     // Popovers
     $('metronomeBtn').addEventListener('click', (e) => {

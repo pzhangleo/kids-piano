@@ -225,7 +225,11 @@
     <section class="piano-dock" aria-label="虚拟钢琴键盘">
       <div class="piano-rail">
         <button id="octaveDownBtn" class="octave-btn" type="button" title="降低一个八度">◀ 低八度</button>
-        <span id="rangeIndicator" class="range-indicator">C4 – C6 · 15键</span>
+        <div class="octave-status-group">
+          <span id="octaveStatusBadge" class="octave-badge is-normal">标准音调</span>
+          <span id="rangeIndicator" class="range-indicator">C4 – C6 · 15键</span>
+          <button id="octaveResetBtn" class="octave-reset-btn" type="button" hidden>恢复标准</button>
+        </div>
         <button id="octaveUpBtn" class="octave-btn" type="button" title="升高一个八度">高八度 ▶</button>
       </div>
       <div id="pianoKeyboard" class="piano-keyboard"></div>
