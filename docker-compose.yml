@@ -1,0 +1,7 @@
+services:
+  kids-piano:
+    build: .
+    container_name: kids-piano
+    restart: unless-stopped
+    ports:
+      - "8088:80"

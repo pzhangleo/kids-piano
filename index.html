@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#F7F8FA" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="小钢琴" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="description" content="简洁的儿童平板练琴 Web 应用，支持离线与局域网使用" />
+  <title>小钢琴 · 儿童练琴助手</title>
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
+  <link rel="apple-touch-icon" href="icons/icon.svg" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand" title="小钢琴练琴助手">
+          <span class="brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="16" rx="2.5"></rect>
+              <path d="M9 4v16M15 4v16"></path>
+              <path d="M7.2 4v9.5h3.6V4M13.2 4v9.5h3.6V4" fill="currentColor" stroke="none"></path>
+            </svg>
+          </span>
+          <span class="brand-name">小钢琴</span>
+        </div>
+
+        <nav class="mode-tabs" role="tablist" aria-label="练习模式">
+          <button class="mode-tab active" data-mode="free" role="tab" aria-selected="true">自由弹奏</button>
+          <button class="mode-tab" data-mode="practice" role="tab" aria-selected="false">跟弹练习</button>
+          <button class="mode-tab" data-mode="quiz" role="tab" aria-selected="false">识音游戏</button>
+        </nav>
+      </div>
+
+      <div class="topbar-right">
+        <!-- Sound Selector -->
+        <div class="select-pill" title="切换音色">
+          <select id="timbreSelect" aria-label="音色选择">
+            <option value="piano">钢琴</option>
+            <option value="musicbox">八音盒</option>
+            <option value="marimba">木琴</option>
+          </select>
+        </div>
+
+        <!-- Metronome Toggle -->
+        <button id="metronomeBtn" class="icon-btn" title="节拍器" aria-label="节拍器" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3L5 20h14L12 3z"></path>
+            <path d="M12 15l5-7"></path>
+            <circle cx="12" cy="15" r="1.5" fill="currentColor"></circle>
+          </svg>
+          <span class="btn-label">节拍器</span>
+          <span id="metronomeDot" class="live-dot" hidden></span>
+        </button>
+
+        <!-- Keyboard Settings -->
+        <button id="settingsBtn" class="icon-btn" title="琴键设置" aria-label="琴键设置" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+          <span class="btn-label">琴键</span>
+        </button>
+
+        <!-- Practice Stats -->
+        <button id="statsBtn" class="icon-btn" title="练琴记录" aria-label="练琴记录">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+          </svg>
+          <span id="headerStarsCount" class="stars-pill">0</span>
+        </button>
+
+        <!-- Fullscreen Toggle -->
+        <button id="fullscreenBtn" class="icon-btn" title="全屏" aria-label="切换全屏">
+          <svg id="fsIconEnter" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 3 21 3 21 9"></polyline>
+            <polyline points="9 21 3 21 3 15"></polyline>
+            <line x1="21" y1="3" x2="14" y2="10"></line>
+            <line x1="3" y1="21" x2="10" y2="14"></line>
+          </svg>
+          <svg id="fsIconExit" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden>
+            <polyline points="4 14 10 14 10 20"></polyline>
+            <polyline points="20 10 14 10 14 4"></polyline>
+            <line x1="14" y1="10" x2="21" y2="3"></line>
+            <line x1="3" y1="21" x2="10" y2="14"></line>
+          </svg>
+          <span id="fsBtnLabel" class="btn-label">全屏</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Portrait Hint (shown only on narrow portrait screens, dismissible) -->
+    <div id="portraitBanner" class="portrait-banner" hidden>
+      <span>横屏使用平板，琴键更大更好弹</span>
+      <button id="dismissPortraitBtn" class="text-btn" type="button">知道了</button>
+    </div>
+
+    <!-- Main Stage (changes per mode) -->
+    <main class="stage">
+      <!-- 1. Free Play Stage -->
+      <section id="stageFree" class="stage-panel active">
+        <div class="free-stage-inner">
+          <div class="active-note-display" aria-live="polite">
+            <div id="freeNoteMain" class="note-hero">轻轻按下琴键</div>
+            <div id="freeNoteSub" class="note-sub">支持多指同时弹奏与滑动</div>
+          </div>
+
+          <div class="quick-bar">
+            <div class="quick-group">
+              <span class="quick-label">键数</span>
+              <div class="seg-control" id="quickKeySize">
+                <button data-size="8" type="button">8键</button>
+                <button data-size="15" class="active" type="button">15键</button>
+                <button data-size="22" type="button">22键</button>
+              </div>
+            </div>
+
+            <div class="quick-group">
+              <span class="quick-label">标注</span>
+              <div class="seg-control" id="quickLabelMode">
+                <button data-label="solfege" class="active" type="button">唱名</button>
+                <button data-label="jianpu" type="button">简谱</button>
+                <button data-label="note" type="button">音名</button>
+                <button data-label="none" type="button">关</button>
+              </div>
+            </div>
+
+            <div class="quick-group">
+              <button id="quickRainbowBtn" class="toggle-pill active" type="button">彩虹键</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Practice / Waterfall Stage -->
+      <section id="stagePractice" class="stage-panel">
+        <div class="practice-toolbar">
+          <div class="practice-left">
+            <button id="openSongModalBtn" class="song-picker-btn" type="button">
+              <span class="song-picker-icon" aria-hidden="true">♪</span>
+              <span id="currentSongTitle" class="song-picker-title">小星星</span>
+              <span class="song-picker-caret" aria-hidden="true">▾</span>
+            </button>
+
+            <div class="seg-control" id="practiceModeControl" title="选择练习方式">
+              <button data-pmode="wait" class="active" type="button">等待跟弹</button>
+              <button data-pmode="demo" type="button">示范听曲</button>
+              <button data-pmode="challenge" type="button">节奏闯关</button>
+            </div>
+          </div>
+
+          <div class="practice-right">
+            <div class="seg-control compact" id="speedControl" title="播放速度">
+              <button data-speed="0.5" type="button">0.5x</button>
+              <button data-speed="0.75" type="button">0.75x</button>
+              <button data-speed="1" class="active" type="button">1x</button>
+              <button data-speed="1.1" type="button">1.1x</button>
+              <button data-speed="1.2" type="button">1.2x</button>
+              <button data-speed="1.5" type="button">1.5x</button>
+            </div>
+
+            <button id="playPauseBtn" class="primary-btn" type="button">开始</button>
+            <button id="restartBtn" class="ghost-btn" type="button" title="重新开始">重来</button>
+          </div>
+        </div>
+
+        <div class="practice-progress-wrap">
+          <div id="practiceProgressBar" class="practice-progress-bar"></div>
+        </div>
+
+        <div class="waterfall-container">
+          <canvas id="waterfallCanvas"></canvas>
+          <div id="practiceHintPill" class="waterfall-hint" hidden>按下发光的琴键继续</div>
+
+          <!-- Completion Overlay -->
+          <div id="practiceResultOverlay" class="result-overlay" hidden>
+            <div class="result-card">
+              <div id="resultStars" class="result-stars">★★★</div>
+              <h3 id="resultTitle" class="result-title">弹得真棒！</h3>
+              <p id="resultMeta" class="result-meta">准确率 100% · 共 42 个音符</p>
+              <div class="result-actions">
+                <button id="resultReplayBtn" class="ghost-btn" type="button">再练一遍</button>
+                <button id="resultChooseBtn" class="primary-btn" type="button">换一首歌</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Note Quiz Mini-Game Stage -->
+      <section id="stageQuiz" class="stage-panel">
+        <div class="quiz-stage-inner">
+          <div class="quiz-header">
+            <div class="seg-control" id="quizTypeControl">
+              <button data-qtype="visual" class="active" type="button">看唱名找键</button>
+              <button data-qtype="ear" type="button">听音找键</button>
+            </div>
+            <div class="quiz-stats">
+              <span class="quiz-stat">连对 <strong id="quizStreak">0</strong></span>
+              <span class="quiz-stat">答对 <strong id="quizScore">0</strong></span>
+            </div>
+          </div>
+
+          <div class="quiz-card">
+            <div id="quizPromptMain" class="quiz-prompt-main">Do</div>
+            <div id="quizPromptSub" class="quiz-prompt-sub">在下方找到并按下这个琴键</div>
+            <div class="quiz-actions">
+              <button id="quizReplaySoundBtn" class="ghost-btn" type="button">再听一遍</button>
+              <button id="quizSkipBtn" class="text-btn" type="button">换一题</button>
+            </div>
+          </div>
+
+          <div id="quizFeedback" class="quiz-feedback" aria-live="polite"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Piano Keyboard Dock -->
+    <section class="piano-dock" aria-label="虚拟钢琴键盘">
+      <div class="piano-rail">
+        <button id="octaveDownBtn" class="octave-btn" type="button" title="降低一个八度">◀ 低八度</button>
+        <span id="rangeIndicator" class="range-indicator">C4 – C6 · 15键</span>
+        <button id="octaveUpBtn" class="octave-btn" type="button" title="升高一个八度">高八度 ▶</button>
+      </div>
+      <div id="pianoKeyboard" class="piano-keyboard"></div>
+    </section>
+
+    <!-- Popover: Metronome -->
+    <div id="metronomePopover" class="popover" hidden>
+      <div class="popover-header">
+        <span>节拍器</span>
+        <button id="metronomeToggleRunBtn" class="primary-btn small" type="button">开启</button>
+      </div>
+      <div class="beat-dots" id="metronomeBeatDots">
+        <span class="beat-dot"></span>
+        <span class="beat-dot"></span>
+        <span class="beat-dot"></span>
+        <span class="beat-dot"></span>
+      </div>
+      <div class="popover-row">
+        <label for="bpmSlider">速度 <strong id="bpmValue">96</strong> BPM</label>
+        <div class="bpm-controls">
+          <button id="bpmMinusBtn" class="mini-round-btn" type="button">−</button>
+          <input id="bpmSlider" type="range" min="48" max="160" value="96" />
+          <button id="bpmPlusBtn" class="mini-round-btn" type="button">+</button>
+        </div>
+      </div>
+      <div class="popover-row">
+        <span>拍号</span>
+        <div class="seg-control compact" id="meterControl">
+          <button data-meter="2" type="button">2/4</button>
+          <button data-meter="3" type="button">3/4</button>
+          <button data-meter="4" class="active" type="button">4/4</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Popover: Settings -->
+    <div id="settingsPopover" class="popover" hidden>
+      <div class="popover-header">
+        <span>琴键与显示设置</span>
+      </div>
+      <div class="popover-row">
+        <span>琴键数量</span>
+        <div class="seg-control compact" id="settingsKeySize">
+          <button data-size="8" type="button">8键</button>
+          <button data-size="15" class="active" type="button">15键</button>
+          <button data-size="22" type="button">22键</button>
+        </div>
+      </div>
+      <div class="popover-row">
+        <span>琴键标注</span>
+        <div class="seg-control compact" id="settingsLabelMode">
+          <button data-label="solfege" class="active" type="button">唱名</button>
+          <button data-label="jianpu" type="button">简谱</button>
+          <button data-label="note" type="button">音名</button>
+          <button data-label="none" type="button">关</button>
+        </div>
+      </div>
+      <div class="popover-row inline">
+        <span>彩虹琴键配色</span>
+        <button id="settingsRainbowBtn" class="toggle-pill active" type="button">已开启</button>
+      </div>
+      <div class="popover-row inline">
+        <span>音量大小</span>
+        <input id="volumeSlider" type="range" min="20" max="100" value="85" />
+      </div>
+    </div>
+
+    <!-- Modal: Song Picker & MIDI Import -->
+    <div id="songModal" class="modal-backdrop" hidden>
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2>选择练习曲目</h2>
+          <div class="modal-header-actions">
+            <label class="ghost-btn small upload-label" title="导入本地 .mid 文件">
+              + 导入 MIDI
+              <input id="midiFileInput" type="file" accept=".mid,.midi" hidden />
+            </label>
+            <button id="closeSongModalBtn" class="close-btn" type="button" aria-label="关闭">✕</button>
+          </div>
+        </div>
+        <div class="song-filter-bar" id="songFilterBar">
+          <button data-filter="all" class="active" type="button">全部</button>
+          <button data-filter="1" type="button">★ 启蒙</button>
+          <button data-filter="2" type="button">★★ 进阶</button>
+          <button data-filter="3" type="button">★★★ 挑战</button>
+          <button data-filter="custom" type="button">我的导入</button>
+        </div>
+        <div id="songList" class="song-list"></div>
+      </div>
+    </div>
+
+    <!-- Modal: Practice Stats -->
+    <div id="statsModal" class="modal-backdrop" hidden>
+      <div class="modal-card compact-modal">
+        <div class="modal-header">
+          <h2>练琴记录</h2>
+          <button id="closeStatsModalBtn" class="close-btn" type="button" aria-label="关闭">✕</button>
+        </div>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div id="statTodayMin" class="stat-value">0</div>
+            <div class="stat-label">今日练习（分钟）</div>
+          </div>
+          <div class="stat-box">
+            <div id="statTotalStars" class="stat-value">0</div>
+            <div class="stat-label">累计星星</div>
+          </div>
+          <div class="stat-box">
+            <div id="statDaysCount" class="stat-value">1</div>
+            <div class="stat-label">练琴天数</div>
+          </div>
+          <div class="stat-box">
+            <div id="statCompletedSongs" class="stat-value">0</div>
+            <div class="stat-label">已解锁曲目</div>
+          </div>
+        </div>
+        <p class="stats-note">所有练习记录与导入曲谱仅保存在本设备浏览器本地。</p>
+      </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast" hidden></div>
+  </div>
+
+  <!-- Scripts (works both via HTTP/NAS and directly via local file://) -->
+  <script src="js/musicTheory.js"></script>
+  <script src="js/audioEngine.js"></script>
+  <script src="js/metronome.js"></script>
+  <script src="js/midiParser.js"></script>
+  <script src="js/songs.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/pianoKeyboard.js"></script>
+  <script src="js/waterfallPlayer.js"></script>
+  <script src="js/noteQuiz.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

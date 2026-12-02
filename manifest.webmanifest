@@ -1,0 +1,25 @@
+{
+  "name": "小钢琴 · 儿童练琴助手",
+  "short_name": "小钢琴",
+  "description": "简洁的儿童平板虚拟钢琴练琴应用，支持瀑布流跟弹、节拍器与离线使用",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#F6F7F9",
+  "theme_color": "#F6F7F9",
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}
