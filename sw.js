@@ -1,23 +1,23 @@
-const CACHE_NAME = 'kids-piano-v9';
+const CACHE_NAME = 'kids-piano-v10';
 
 const PRECACHE_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=9',
+  './styles.css?v=10',
   './manifest.webmanifest',
   './icons/icon.svg',
   './icons/icon-maskable.svg',
-  './js/musicTheory.js?v=9',
-  './js/audioEngine.js?v=9',
-  './js/metronome.js?v=9',
-  './js/midiParser.js?v=9',
-  './js/songs.js?v=9',
-  './js/storage.js?v=9',
-  './js/pianoKeyboard.js?v=9',
-  './js/recorder.js?v=9',
-  './js/waterfallPlayer.js?v=9',
-  './js/noteQuiz.js?v=9',
-  './js/app.js?v=9',
+  './js/musicTheory.js?v=10',
+  './js/audioEngine.js?v=10',
+  './js/metronome.js?v=10',
+  './js/midiParser.js?v=10',
+  './js/songs.js?v=10',
+  './js/storage.js?v=10',
+  './js/pianoKeyboard.js?v=10',
+  './js/recorder.js?v=10',
+  './js/waterfallPlayer.js?v=10',
+  './js/noteQuiz.js?v=10',
+  './js/app.js?v=10',
 ];
 
 self.addEventListener('install', (event) => {
@@ -40,12 +40,13 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// Network-first strategy: always get latest files on LAN/online, fallback to cache when offline
+// Network-first with cache:'no-cache' so iPad Safari always gets fresh updates on LAN,
+// and cleanly falls back to offline cache when disconnected.
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, { cache: 'no-cache' })
       .then((response) => {
         if (response && response.status === 200 && response.type === 'basic') {
           const copy = response.clone();

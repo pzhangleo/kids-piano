@@ -13,7 +13,9 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
   <link rel="apple-touch-icon" href="icons/icon.svg" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="stylesheet" href="styles.css?v=9" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <link rel="stylesheet" href="styles.css?v=10" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -319,6 +321,10 @@
         <span>音量大小</span>
         <input id="volumeSlider" type="range" min="20" max="100" value="85" />
       </div>
+      <div class="popover-row inline">
+        <span>当前版本 v10</span>
+        <button id="forceRefreshBtn" class="ghost-btn small" type="button" title="清除页面缓存并拉取最新版本（不影响练琴记录和录音）">强制刷新</button>
+      </div>
     </div>
 
     <!-- Modal: Song Picker & MIDI Import -->
@@ -391,16 +397,16 @@
   </div>
 
   <!-- Scripts (works both via HTTP/NAS and directly via local file://) -->
-  <script src="js/musicTheory.js?v=9"></script>
-  <script src="js/audioEngine.js?v=9"></script>
-  <script src="js/metronome.js?v=9"></script>
-  <script src="js/midiParser.js?v=9"></script>
-  <script src="js/songs.js?v=9"></script>
-  <script src="js/storage.js?v=9"></script>
-  <script src="js/pianoKeyboard.js?v=9"></script>
-  <script src="js/recorder.js?v=9"></script>
-  <script src="js/waterfallPlayer.js?v=9"></script>
-  <script src="js/noteQuiz.js?v=9"></script>
-  <script src="js/app.js?v=9"></script>
+  <script src="js/musicTheory.js?v=10"></script>
+  <script src="js/audioEngine.js?v=10"></script>
+  <script src="js/metronome.js?v=10"></script>
+  <script src="js/midiParser.js?v=10"></script>
+  <script src="js/songs.js?v=10"></script>
+  <script src="js/storage.js?v=10"></script>
+  <script src="js/pianoKeyboard.js?v=10"></script>
+  <script src="js/recorder.js?v=10"></script>
+  <script src="js/waterfallPlayer.js?v=10"></script>
+  <script src="js/noteQuiz.js?v=10"></script>
+  <script src="js/app.js?v=10"></script>
 </body>
 </html>

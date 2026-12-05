@@ -1043,6 +1043,30 @@
     refreshStatsUi();
     checkOrientation();
 
+    // Force refresh button (clears SW & CacheStorage without touching localStorage stats/recordings)
+    $('forceRefreshBtn').addEventListener('click', () => {
+      showToast('正在清除页面缓存并拉取最新版…');
+      const tasks = [];
+      if ('serviceWorker' in navigator) {
+        tasks.push(
+          navigator.serviceWorker.getRegistrations().then((regs) =>
+            Promise.all(regs.map((r) => r.unregister()))
+          ).catch(() => {})
+        );
+      }
+      if ('caches' in window) {
+        tasks.push(
+          caches.keys().then((keys) =>
+            Promise.all(keys.map((k) => caches.delete(k)))
+          ).catch(() => {})
+        );
+      }
+      Promise.all(tasks).finally(() => {
+        const base = window.location.href.split('?')[0];
+        window.location.replace(base + '?v=' + Date.now());
+      });
+    });
+
     // Register Service Worker for offline PWA caching (when served via HTTPS or localhost)
     if (
       'serviceWorker' in navigator &&
@@ -1050,7 +1074,21 @@
         window.location.hostname === 'localhost' ||
         window.location.hostname === '127.0.0.1')
     ) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      let swReloading = false;
+      const hadController = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (hadController && !swReloading) {
+          swReloading = true;
+          window.location.reload();
+        }
+      });
+
+      navigator.serviceWorker
+        .register('./sw.js', { updateViaCache: 'none' })
+        .then((reg) => {
+          if (reg && reg.update) reg.update().catch(() => {});
+        })
+        .catch(() => {});
     }
   });
 })(window);
