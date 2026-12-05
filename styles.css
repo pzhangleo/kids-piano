@@ -304,6 +304,65 @@ button, select, input {
   font-weight: 600;
 }
 
+.toggle-pill.small-pill {
+  padding: 5px 10px;
+  font-size: 12px;
+}
+
+.quick-divider {
+  width: 1px;
+  height: 22px;
+  background: var(--border);
+}
+
+.rec-btn {
+  border: 1px solid #FECACA;
+  background: #FEF2F2;
+  color: #DC2626;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s;
+}
+
+.rec-btn:hover {
+  background: #FEE2E2;
+}
+
+.rec-btn.recording {
+  background: #DC2626;
+  border-color: #B91C1C;
+  color: #FFFFFF;
+  animation: recPulse 1.1s infinite ease-in-out;
+}
+
+@keyframes recPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.35); }
+  50% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0); }
+}
+
+.ghost-btn:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.ghost-btn.loop-setting {
+  border-color: #F59E0B;
+  background: #FEF3C7;
+  color: #B45309;
+  font-weight: 600;
+}
+
+.ghost-btn.loop-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
 /* ==================== Stage ==================== */
 .stage {
   flex: 1 1 auto;
@@ -437,18 +496,108 @@ button, select, input {
   font-size: 12px;
 }
 
-.practice-progress-wrap {
-  flex: 0 0 3px;
+.practice-seek-wrap {
+  flex: 0 0 22px;
   width: 100%;
-  background: #E5E7EB;
-  overflow: hidden;
+  padding: 0 14px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.practice-seek-track {
+  position: relative;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: #E2E8F0;
+}
+
+.practice-loop-region {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(245, 158, 11, 0.32);
+  border-radius: 999px;
+  pointer-events: none;
 }
 
 .practice-progress-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
   width: 0%;
   height: 100%;
+  border-radius: 999px;
   background: var(--accent);
-  transition: width 0.12s linear;
+  pointer-events: none;
+}
+
+.practice-seek-thumb {
+  position: absolute;
+  top: 50%;
+  left: 0%;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2.5px solid var(--accent);
+  transform: translate(-50%, -50%);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.2);
+  pointer-events: none;
+}
+
+.loop-pin {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #D97706;
+  color: #FFFFFF;
+  font-size: 9px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.countdown-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(246, 247, 249, 0.45);
+  pointer-events: none;
+  z-index: 9;
+}
+
+.countdown-number {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background: rgba(79, 70, 229, 0.92);
+  color: #FFFFFF;
+  font-size: 42px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-lg);
+  animation: countPop 0.35s ease-out;
+}
+
+@keyframes countPop {
+  0% { transform: scale(0.65); opacity: 0.4; }
+  65% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
 }
 
 .waterfall-container {
@@ -722,6 +871,36 @@ button, select, input {
 .octave-reset-btn:hover {
   background: var(--accent-soft);
   border-color: #C7D2FE;
+}
+
+.piano-rail-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sustain-btn {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s;
+}
+
+.sustain-btn:hover {
+  background: var(--surface-subtle);
+  color: var(--text);
+}
+
+.sustain-btn.active {
+  background: #ECFDF5;
+  border-color: #6EE7B7;
+  color: #047857;
 }
 
 .range-indicator {

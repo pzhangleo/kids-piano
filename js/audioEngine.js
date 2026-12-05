@@ -13,6 +13,8 @@
       this.noiseBuffer = null;
       this.timbre = 'piano';
       this.volume = 0.85;
+      this.sustain = false;
+      this.sustainedNotes = new Set(); // midi notes held by sustain pedal
       this.activeVoices = new Map(); // midi -> voice object
       this._unlocked = false;
 
@@ -132,12 +134,28 @@
       }
     }
 
+    setSustain(enabled) {
+      this.sustain = !!enabled;
+      if (!this.sustain && this.sustainedNotes.size > 0) {
+        const now = this.ctx ? this.ctx.currentTime : 0;
+        const releaseTime = this.timbre === 'musicbox' ? 0.4 : this.timbre === 'marimba' ? 0.14 : 0.24;
+        this.sustainedNotes.forEach((midi) => {
+          if (this.activeVoices.has(midi)) {
+            this._stopVoice(this.activeVoices.get(midi), now, releaseTime);
+            this.activeVoices.delete(midi);
+          }
+        });
+        this.sustainedNotes.clear();
+      }
+    }
+
     noteOn(midi, velocity) {
       const ctx = this.ensureContext();
       if (!ctx) return;
 
       const vel = Math.max(0.2, Math.min(1, velocity == null ? 0.82 : velocity));
       const now = ctx.currentTime;
+      this.sustainedNotes.delete(midi);
 
       // Cleanly fade out existing voice on the same note to avoid clicks
       if (this.activeVoices.has(midi)) {
@@ -159,10 +177,32 @@
 
     noteOff(midi) {
       if (!this.ctx || !this.activeVoices.has(midi)) return;
+      if (this.sustain) {
+        this.sustainedNotes.add(midi);
+        return;
+      }
       const voice = this.activeVoices.get(midi);
       const releaseTime = this.timbre === 'musicbox' ? 0.45 : this.timbre === 'marimba' ? 0.14 : 0.24;
       this._stopVoice(voice, this.ctx.currentTime, releaseTime);
       this.activeVoices.delete(midi);
+    }
+
+    playCountInTick(isFinal) {
+      const ctx = this.ensureContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(isFinal ? 1240 : 880, now);
+      osc.frequency.exponentialRampToValueAtTime(isFinal ? 680 : 480, now + 0.035);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(isFinal ? 0.28 : 0.19, now + 0.003);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.048);
+      osc.connect(gain);
+      gain.connect(this.masterGain || ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.055);
     }
 
     playShortNote(midi, durationSec, velocity) {
@@ -174,6 +214,7 @@
     }
 
     stopAll() {
+      this.sustainedNotes.clear();
       if (!this.ctx) return;
       const now = this.ctx.currentTime;
       this.activeVoices.forEach((voice) => {
@@ -207,7 +248,7 @@
 
       // Pitch-dependent decay: lower notes ring longer, upper notes crisper
       const pitchNorm = Math.max(0, Math.min(1, (midi - 36) / 60));
-      const sustainDecay = 2.6 - pitchNorm * 1.45;
+      const sustainDecay = (this.sustain ? 3.3 : 2.6) - pitchNorm * 1.45;
 
       const envGain = ctx.createGain();
       envGain.gain.setValueAtTime(0.0001, now);

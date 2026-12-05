@@ -14,6 +14,8 @@
         onProgress: function () {},
         onWaitingChange: function () {},
         onComplete: function () {},
+        onLoopChange: function () {},
+        onCountIn: function () {},
       }, callbacks || {});
 
       this.song = null;
@@ -25,10 +27,16 @@
       this.labelMode = 'solfege';
 
       this.isPlaying = false;
+      this.isCountingIn = false;
       this.isWaiting = false;
       this.currentBeat = -1.8; // short lead-in so first note glides down nicely
       this.lastFrameTime = 0;
       this.rafId = null;
+
+      // A-B Loop state (in beats)
+      this.loopA = null;
+      this.loopB = null;
+      this._countInTimers = [];
 
       this.beatsVisible = 4.2;
       this.particles = [];
@@ -84,31 +92,162 @@
         if (end > maxEnd) maxEnd = end;
       }
       this.totalBeats = Math.max(1, maxEnd);
+      this.loopA = null;
+      this.loopB = null;
+      this._notifyLoopChange();
       this.reset();
     }
 
     reset() {
       this.pause();
       this.stopDemoAudio();
-      this.currentBeat = -1.6;
+      this.currentBeat = this.loopA !== null ? Math.max(-1.6, this.loopA - 1.0) : -1.6;
       this.isWaiting = false;
       this.wrongTaps = 0;
       this.particles = [];
       for (let i = 0; i < this.notes.length; i++) {
-        this.notes[i].status = 'pending';
+        this.notes[i].status =
+          this.loopA !== null && this.notes[i].b < this.loopA - 0.05 ? 'hit' : 'pending';
       }
       this.keyboard.setTargetNotes([]);
       this.cb.onWaitingChange(false);
-      this.cb.onProgress(0);
+      this.cb.onProgress(Math.max(0, Math.min(1, this.currentBeat / this.totalBeats)));
       this.cb.onStateChange(false);
       this.render();
     }
 
-    play() {
+    seekToRatio(ratio) {
+      if (!this.song || this.notes.length === 0) return;
+      this._cancelCountIn();
+      this.stopDemoAudio();
+      const clamped = Math.max(0, Math.min(1, ratio));
+      const targetBeat = clamped * this.totalBeats;
+      this.currentBeat = clamped === 0 ? -1.4 : targetBeat - 0.15;
+      this.isWaiting = false;
+      for (let i = 0; i < this.notes.length; i++) {
+        this.notes[i].status = this.notes[i].b < targetBeat - 0.05 ? 'hit' : 'pending';
+      }
+      this.keyboard.setTargetNotes([]);
+      this.cb.onWaitingChange(false);
+      this.cb.onProgress(clamped);
+      this.render();
+    }
+
+    toggleLoopPoint() {
+      if (!this.song || this.notes.length === 0) return null;
+      if (this.loopA === null) {
+        this.loopA = Math.max(0, Math.min(this.totalBeats - 1, Math.max(0, this.currentBeat)));
+        this.loopB = null;
+      } else if (this.loopB === null) {
+        const cur = Math.max(0, this.currentBeat);
+        if (cur > this.loopA + 1.2) {
+          this.loopB = Math.min(this.totalBeats, cur);
+        } else {
+          // If clicked near A (e.g. while paused), auto-select next ~8 beats (2 bars)
+          this.loopB = Math.min(this.totalBeats, this.loopA + 8);
+        }
+        if (this.loopB <= this.loopA + 0.5) {
+          this.loopA = null;
+          this.loopB = null;
+        }
+      } else {
+        this.loopA = null;
+        this.loopB = null;
+      }
+      this._notifyLoopChange();
+      return this.getLoopState();
+    }
+
+    clearLoop() {
+      this.loopA = null;
+      this.loopB = null;
+      this._notifyLoopChange();
+    }
+
+    getLoopState() {
+      return {
+        loopA: this.loopA,
+        loopB: this.loopB,
+        ratioA: this.loopA !== null && this.totalBeats > 0 ? this.loopA / this.totalBeats : null,
+        ratioB: this.loopB !== null && this.totalBeats > 0 ? this.loopB / this.totalBeats : null,
+      };
+    }
+
+    _notifyLoopChange() {
+      this.cb.onLoopChange(this.getLoopState());
+    }
+
+    _jumpToLoopStart() {
+      this.stopDemoAudio();
+      const startBeat = this.loopA !== null ? this.loopA : 0;
+      this.currentBeat = startBeat - 0.85;
+      this.isWaiting = false;
+      for (let i = 0; i < this.notes.length; i++) {
+        this.notes[i].status = this.notes[i].b < startBeat - 0.05 ? 'hit' : 'pending';
+      }
+      this.keyboard.setTargetNotes([]);
+      this.cb.onWaitingChange(false);
+    }
+
+    _cancelCountIn() {
+      if (this._countInTimers.length > 0) {
+        this._countInTimers.forEach((id) => window.clearTimeout(id));
+        this._countInTimers = [];
+      }
+      if (this.isCountingIn) {
+        this.isCountingIn = false;
+        this.cb.onCountIn(null);
+      }
+    }
+
+    play(withCountIn) {
       if (!this.song || this.notes.length === 0) return;
       if (this.currentBeat >= this.totalBeats + 0.5) {
         this.reset();
       }
+
+      const nearStart =
+        this.loopA !== null ? this.currentBeat <= this.loopA : this.currentBeat <= 0.1;
+      const shouldCountIn =
+        withCountIn !== false && this.practiceMode === 'challenge' && nearStart;
+
+      if (shouldCountIn) {
+        this._startCountIn();
+        return;
+      }
+
+      this._startPlaybackImmediate();
+    }
+
+    _startCountIn() {
+      this._cancelCountIn();
+      this.isCountingIn = true;
+      this.cb.onStateChange(true);
+
+      const effBpm = (this.song && this.song.bpm ? this.song.bpm : 96) * this.speed;
+      const beatMs = Math.max(280, Math.min(800, Math.round(60000 / effBpm)));
+      const steps = [3, 2, 1];
+
+      steps.forEach((num, idx) => {
+        const tid = window.setTimeout(() => {
+          if (!this.isCountingIn) return;
+          this.cb.onCountIn(num);
+          this.audio.playCountInTick(num === 1);
+        }, idx * beatMs);
+        this._countInTimers.push(tid);
+      });
+
+      const goTid = window.setTimeout(() => {
+        if (!this.isCountingIn) return;
+        this.isCountingIn = false;
+        this._countInTimers = [];
+        this.cb.onCountIn(null);
+        this._startPlaybackImmediate();
+      }, steps.length * beatMs);
+      this._countInTimers.push(goTid);
+    }
+
+    _startPlaybackImmediate() {
       this.isPlaying = true;
       this.lastFrameTime = performance.now();
       this.cb.onStateChange(true);
@@ -118,6 +257,7 @@
     }
 
     pause() {
+      this._cancelCountIn();
       this.isPlaying = false;
       this.stopDemoAudio();
       if (this.rafId) {
@@ -128,10 +268,10 @@
     }
 
     togglePlay() {
-      if (this.isPlaying) {
+      if (this.isPlaying || this.isCountingIn) {
         this.pause();
       } else {
-        this.play();
+        this.play(true);
       }
     }
 
@@ -382,9 +522,14 @@
       const progress = Math.max(0, Math.min(1, this.currentBeat / this.totalBeats));
       this.cb.onProgress(progress);
 
+      // Handle A-B loop wrap seamlessly
+      if (this.loopA !== null && this.loopB !== null && this.currentBeat >= this.loopB + 0.15) {
+        this._jumpToLoopStart();
+      }
+
       this.render();
 
-      if (this.currentBeat >= this.totalBeats + 0.65) {
+      if (this.loopB === null && this.currentBeat >= this.totalBeats + 0.65) {
         this._finishSong();
         return;
       }

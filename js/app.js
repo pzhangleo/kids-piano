@@ -12,8 +12,10 @@
   document.addEventListener('DOMContentLoaded', function () {
     const prefs = Storage.loadPrefs();
     let customSongs = Storage.loadCustomSongs();
+    let recordings = Storage.loadRecordings();
     let currentMode = 'free'; // 'free' | 'practice' | 'quiz'
     let currentSongFilter = 'all';
+    let syncMetronome = false;
     let lastActivityAt = 0;
     let toastTimer = null;
 
@@ -21,6 +23,7 @@
     const audio = new App.AudioEngine();
     audio.setTimbre(prefs.timbre);
     audio.setVolume(prefs.volume);
+    audio.setSustain(!!prefs.sustain);
 
     const keyboard = new App.PianoKeyboard($('pianoKeyboard'), {
       keySize: prefs.keySize,
@@ -35,12 +38,33 @@
     const waterfall = new App.WaterfallPlayer($('waterfallCanvas'), keyboard, audio, {
       onStateChange: function (playing) {
         $('playPauseBtn').textContent = playing ? '暂停' : '开始';
+        syncPracticeMetronomeState(playing);
       },
       onProgress: function (ratio) {
-        $('practiceProgressBar').style.width = Math.round(ratio * 100) + '%';
+        const pct = Math.round(ratio * 1000) / 10;
+        $('practiceProgressBar').style.width = pct + '%';
+        $('practiceSeekThumb').style.left = pct + '%';
+        $('practiceSeekBar').setAttribute('aria-valuenow', String(Math.round(pct)));
       },
       onWaitingChange: function (waiting) {
         $('practiceHintPill').hidden = !waiting;
+      },
+      onLoopChange: function (loop) {
+        updateLoopUi(loop);
+      },
+      onCountIn: function (num) {
+        const overlay = $('countdownOverlay');
+        if (num === null) {
+          overlay.hidden = true;
+          return;
+        }
+        const numEl = $('countdownNumber');
+        numEl.textContent = String(num);
+        // Re-trigger pop animation on each beat
+        numEl.style.animation = 'none';
+        void numEl.offsetWidth;
+        numEl.style.animation = '';
+        overlay.hidden = false;
       },
       onComplete: function (result) {
         if (result.stars > 0) {
@@ -51,6 +75,24 @@
       },
     });
     waterfall.setLabelMode(prefs.labelMode);
+
+    const recorder = new App.NoteRecorder(audio, keyboard, {
+      onRecordStateChange: function (active) {
+        const btn = $('recordBtn');
+        btn.classList.toggle('recording', active);
+        if (!active) {
+          btn.textContent = '● 录音';
+        }
+      },
+      onRecordTick: function (sec) {
+        const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+        const ss = String(sec % 60).padStart(2, '0');
+        $('recordBtn').textContent = '■ 停止 ' + mm + ':' + ss;
+      },
+      onPlaybackStateChange: function (playing, playingId) {
+        updateRecordingsUi(playing, playingId);
+      },
+    });
 
     const quiz = new App.NoteQuiz(keyboard, audio, {
       onQuestionChange: function (q) {
@@ -97,6 +139,9 @@
     function handleUserNoteOn(midi) {
       lastActivityAt = Date.now();
       audio.noteOn(midi, 0.85);
+      if (recorder.isRecording) {
+        recorder.recordNoteOn(midi);
+      }
 
       if (currentMode === 'free') {
         updateFreeNoteDisplay();
@@ -109,6 +154,9 @@
 
     function handleUserNoteOff(midi) {
       audio.noteOff(midi);
+      if (recorder.isRecording) {
+        recorder.recordNoteOff(midi);
+      }
       if (currentMode === 'free') {
         updateFreeNoteDisplay();
       }
@@ -313,8 +361,21 @@
       if (mode === currentMode) return;
 
       // Cleanup previous mode
-      if (currentMode === 'practice') {
+      if (currentMode === 'free') {
+        if (recorder.isRecording) {
+          const saved = recorder.stopRecording(prefs.timbre);
+          if (saved) {
+            recordings = Storage.addRecording(saved);
+            updateRecordingsUi(false, null);
+          }
+        }
+        recorder.stopPlayback();
+      } else if (currentMode === 'practice') {
         waterfall.pause();
+        if (syncMetronome && metronome.isRunning) {
+          metronome.stop();
+          updateMetronomeUi();
+        }
         keyboard.setTargetNotes([]);
         $('practiceHintPill').hidden = true;
       } else if (currentMode === 'quiz') {
@@ -372,6 +433,128 @@
       $('quickRainbowBtn').classList.toggle('active', enabled);
       $('settingsRainbowBtn').classList.toggle('active', enabled);
       $('settingsRainbowBtn').textContent = enabled ? '已开启' : '已关闭';
+    }
+
+    function syncSustain(enabled, notify) {
+      prefs.sustain = !!enabled;
+      Storage.savePrefs(prefs);
+      audio.setSustain(prefs.sustain);
+      $('sustainBtn').classList.toggle('active', prefs.sustain);
+      $('sustainBtn').textContent = prefs.sustain ? '延音 开' : '延音';
+      if (notify) {
+        showToast(prefs.sustain ? '延音踏板已开启（余音更饱满）' : '延音踏板已关闭');
+      }
+    }
+
+    function updateLoopUi(loop) {
+      const btn = $('abLoopBtn');
+      const region = $('practiceLoopRegion');
+      const pinA = $('practiceLoopMarkerA');
+      const pinB = $('practiceLoopMarkerB');
+
+      btn.classList.remove('loop-setting', 'loop-active');
+      if (loop.ratioA === null) {
+        btn.textContent = 'A-B 循环';
+        region.hidden = true;
+        pinA.hidden = true;
+        pinB.hidden = true;
+      } else if (loop.ratioB === null) {
+        btn.textContent = 'A✓ 设B';
+        btn.classList.add('loop-setting');
+        pinA.style.left = (loop.ratioA * 100) + '%';
+        pinA.hidden = false;
+        pinB.hidden = true;
+        region.hidden = true;
+      } else {
+        btn.textContent = '循环中 ✕';
+        btn.classList.add('loop-active');
+        pinA.style.left = (loop.ratioA * 100) + '%';
+        pinB.style.left = (loop.ratioB * 100) + '%';
+        region.style.left = (loop.ratioA * 100) + '%';
+        region.style.width = Math.max(0.5, (loop.ratioB - loop.ratioA) * 100) + '%';
+        pinA.hidden = false;
+        pinB.hidden = false;
+        region.hidden = false;
+      }
+    }
+
+    function syncPracticeMetronomeState(playing) {
+      if (!syncMetronome) return;
+      if (playing && !waterfall.isCountingIn && currentSong) {
+        const effBpm = Math.round((currentSong.bpm || 96) * waterfall.speed);
+        setMetronomeBpm(effBpm);
+        if (!metronome.isRunning) {
+          metronome.start();
+          updateMetronomeUi();
+        }
+      } else if ((!playing || waterfall.isCountingIn) && metronome.isRunning) {
+        metronome.stop();
+        updateMetronomeUi();
+      }
+    }
+
+    function updateRecordingsUi(isPlayingBack, playingId) {
+      $('recordingsCount').textContent = String(recordings.length);
+      const playLastBtn = $('playLastRecBtn');
+      playLastBtn.disabled = recordings.length === 0 && !isPlayingBack;
+      playLastBtn.textContent = isPlayingBack ? '■ 停止' : '▶ 回放';
+      renderRecordingsList(isPlayingBack, playingId);
+    }
+
+    function renderRecordingsList(isPlayingBack, playingId) {
+      const listEl = $('recordingsList');
+      if (!listEl) return;
+      if (recordings.length === 0) {
+        listEl.innerHTML = '<div class="empty-state">还没有录音，在自由弹奏点击「● 录音」录一段吧！</div>';
+        return;
+      }
+      listEl.innerHTML = '';
+      recordings.forEach((rec) => {
+        const isThisPlaying = isPlayingBack && playingId === rec.id;
+        const row = document.createElement('div');
+        row.className = 'song-item' + (isThisPlaying ? ' selected' : '');
+
+        const info = document.createElement('div');
+        info.className = 'song-item-info';
+        info.innerHTML = '<div class="song-item-title"></div><div class="song-item-meta"></div>';
+        info.querySelector('.song-item-title').textContent = rec.title;
+        info.querySelector('.song-item-meta').textContent =
+          rec.durationSec + ' 秒 · ' + rec.noteCount + ' 个音符';
+
+        const right = document.createElement('div');
+        right.className = 'song-item-right';
+
+        const playBtn = document.createElement('button');
+        playBtn.type = 'button';
+        playBtn.className = isThisPlaying ? 'primary-btn small' : 'ghost-btn small';
+        playBtn.textContent = isThisPlaying ? '■ 停止' : '▶ 播放';
+        playBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (isThisPlaying) {
+            recorder.stopPlayback();
+          } else {
+            recorder.playRecording(rec);
+          }
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'delete-song-btn';
+        delBtn.textContent = '删除';
+        delBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (isThisPlaying) recorder.stopPlayback();
+          recordings = Storage.deleteRecording(rec.id);
+          updateRecordingsUi(recorder.isPlayingBack, recorder.playingId);
+          showToast('已删除录音');
+        });
+
+        right.appendChild(playBtn);
+        right.appendChild(delBtn);
+        row.appendChild(info);
+        row.appendChild(right);
+        listEl.appendChild(row);
+      });
     }
 
     function refreshStatsUi() {
@@ -475,6 +658,54 @@
         keyboard.setOptions({ baseOctave: std });
         notifyOctaveChange();
       }
+    });
+
+    // Sustain pedal toggle (+ Spacebar shortcut on PC)
+    $('sustainBtn').addEventListener('click', () => syncSustain(!prefs.sustain, true));
+    window.addEventListener('keydown', (e) => {
+      if (e.code !== 'Space' || e.repeat) return;
+      const tag = e.target && e.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') return;
+      e.preventDefault();
+      syncSustain(!prefs.sustain, true);
+    });
+
+    // Free Play Recorder controls
+    $('recordBtn').addEventListener('click', () => {
+      if (recorder.isRecording) {
+        const saved = recorder.stopRecording(prefs.timbre);
+        if (saved) {
+          recordings = Storage.addRecording(saved);
+          updateRecordingsUi(false, null);
+          showToast('录音已保存（' + saved.noteCount + ' 个音符）');
+        } else {
+          showToast('没有录到琴键声音');
+        }
+      } else {
+        recorder.startRecording();
+        showToast('开始录音，弹完再点停止即可回放');
+      }
+    });
+
+    $('playLastRecBtn').addEventListener('click', () => {
+      if (recorder.isPlayingBack) {
+        recorder.stopPlayback();
+      } else if (recordings.length > 0) {
+        recorder.playRecording(recordings[0]);
+      }
+    });
+
+    $('openRecordingsBtn').addEventListener('click', () => {
+      renderRecordingsList(recorder.isPlayingBack, recorder.playingId);
+      $('recordingsModal').hidden = false;
+    });
+
+    $('closeRecordingsModalBtn').addEventListener('click', () => {
+      $('recordingsModal').hidden = true;
+    });
+
+    $('recordingsModal').addEventListener('click', (e) => {
+      if (e.target === $('recordingsModal')) $('recordingsModal').hidden = true;
     });
 
     // Popovers
@@ -609,7 +840,69 @@
       $('speedControl').querySelectorAll('button').forEach((b) => {
         b.classList.toggle('active', b === btn);
       });
+      if (syncMetronome && currentSong) {
+        setMetronomeBpm(Math.round((currentSong.bpm || 96) * waterfall.speed));
+      }
     });
+
+    // A-B Loop button
+    $('abLoopBtn').addEventListener('click', () => {
+      const st = waterfall.toggleLoopPoint();
+      if (!st) return;
+      if (st.loopA !== null && st.loopB === null) {
+        showToast('已设起点 A，弹到终点再点一次设 B');
+      } else if (st.loopA !== null && st.loopB !== null) {
+        showToast('已开启 A-B 分段循环');
+      } else {
+        showToast('已取消 A-B 循环');
+      }
+    });
+
+    // Sync metronome toggle in Practice mode
+    $('syncMetronomeBtn').addEventListener('click', () => {
+      syncMetronome = !syncMetronome;
+      $('syncMetronomeBtn').classList.toggle('active', syncMetronome);
+      if (syncMetronome && currentSong) {
+        const effBpm = Math.round((currentSong.bpm || 96) * waterfall.speed);
+        setMetronomeBpm(effBpm);
+        if (waterfall.isPlaying && !metronome.isRunning) {
+          metronome.start();
+          updateMetronomeUi();
+        }
+        showToast('跟拍已开启（自动同步 ' + effBpm + ' BPM）');
+      } else {
+        if (metronome.isRunning) {
+          metronome.stop();
+          updateMetronomeUi();
+        }
+        showToast('跟拍已关闭');
+      }
+    });
+
+    // Interactive seek bar (tap + drag)
+    const seekBar = $('practiceSeekBar');
+    let isSeeking = false;
+    function seekFromClientX(clientX) {
+      const rect = seekBar.querySelector('.practice-seek-track').getBoundingClientRect();
+      if (rect.width <= 0) return;
+      const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+      $('practiceResultOverlay').hidden = true;
+      waterfall.seekToRatio(ratio);
+    }
+
+    seekBar.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      isSeeking = true;
+      try { seekBar.setPointerCapture(e.pointerId); } catch (_) {}
+      seekFromClientX(e.clientX);
+    });
+    seekBar.addEventListener('pointermove', (e) => {
+      if (!isSeeking) return;
+      seekFromClientX(e.clientX);
+    });
+    const endSeek = () => { isSeeking = false; };
+    seekBar.addEventListener('pointerup', endSeek);
+    seekBar.addEventListener('pointercancel', endSeek);
 
     $('playPauseBtn').addEventListener('click', () => {
       $('practiceResultOverlay').hidden = true;
@@ -619,13 +912,13 @@
     $('restartBtn').addEventListener('click', () => {
       $('practiceResultOverlay').hidden = true;
       waterfall.reset();
-      waterfall.play();
+      waterfall.play(true);
     });
 
     $('resultReplayBtn').addEventListener('click', () => {
       $('practiceResultOverlay').hidden = true;
       waterfall.reset();
-      waterfall.play();
+      waterfall.play(true);
     });
 
     $('resultChooseBtn').addEventListener('click', () => {
@@ -744,6 +1037,8 @@
     syncKeySizeButtons(prefs.keySize);
     syncLabelMode(prefs.labelMode);
     syncRainbow(prefs.rainbow);
+    syncSustain(!!prefs.sustain, false);
+    updateRecordingsUi(false, null);
     handleRangeChange(keyboard.getRangeInfo());
     refreshStatsUi();
     checkOrientation();

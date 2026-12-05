@@ -4,6 +4,7 @@
   const PREFS_KEY = 'kids_piano_prefs_v1';
   const STATS_KEY = 'kids_piano_stats_v1';
   const CUSTOM_SONGS_KEY = 'kids_piano_custom_songs_v1';
+  const RECORDINGS_KEY = 'kids_piano_recordings_v1';
 
   const DEFAULT_PREFS = {
     keySize: 15,
@@ -12,6 +13,7 @@
     rainbow: true,
     timbre: 'piano',
     volume: 0.85,
+    sustain: false,
   };
 
   function getTodayKey() {
@@ -134,6 +136,29 @@
     return list;
   }
 
+  function loadRecordings() {
+    const list = safeRead(RECORDINGS_KEY, []);
+    return Array.isArray(list) ? list : [];
+  }
+
+  function saveRecordings(list) {
+    return safeWrite(RECORDINGS_KEY, list);
+  }
+
+  function addRecording(rec) {
+    const list = loadRecordings();
+    list.unshift(rec);
+    const trimmed = list.slice(0, 12);
+    saveRecordings(trimmed);
+    return trimmed;
+  }
+
+  function deleteRecording(recId) {
+    const list = loadRecordings().filter((r) => r.id !== recId);
+    saveRecordings(list);
+    return list;
+  }
+
   global.PianoApp = global.PianoApp || {};
   global.PianoApp.Storage = {
     loadPrefs,
@@ -146,5 +171,8 @@
     loadCustomSongs,
     addCustomSong,
     deleteCustomSong,
+    loadRecordings,
+    addRecording,
+    deleteRecording,
   };
 })(window);
