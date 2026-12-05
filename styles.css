@@ -996,6 +996,7 @@ button, select, input {
 }
 
 .modal-header {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1034,20 +1035,26 @@ button, select, input {
 .close-btn:hover { background: var(--surface-subtle); color: var(--text); }
 
 .song-filter-bar {
+  flex: 0 0 auto;
   display: flex;
-  gap: 6px;
+  align-items: center;
+  gap: 8px;
   padding: 10px 16px;
   border-bottom: 1px solid var(--border);
   overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
 }
 
 .song-filter-bar button {
+  flex: 0 0 auto;
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
-  padding: 5px 11px;
+  line-height: 1.35;
+  padding: 6px 12px;
   border-radius: 999px;
   cursor: pointer;
   white-space: nowrap;
@@ -1060,8 +1067,10 @@ button, select, input {
 }
 
 .song-list {
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   padding: 10px 14px 16px;
   display: flex;
   flex-direction: column;
@@ -1069,6 +1078,7 @@ button, select, input {
 }
 
 .song-item {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kids-piano-v6';
+const CACHE_NAME = 'kids-piano-v7';
 
 const PRECACHE_ASSETS = [
   './',
