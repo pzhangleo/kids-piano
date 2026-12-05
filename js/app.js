@@ -280,6 +280,19 @@
       overlay.hidden = false;
     }
 
+    function formatSongDuration(song) {
+      const notes = song.notes || [];
+      let maxBeat = 0;
+      for (let i = 0; i < notes.length; i++) {
+        const end = notes[i].b + notes[i].d;
+        if (end > maxBeat) maxBeat = end;
+      }
+      const sec = Math.max(1, Math.round((maxBeat * 60) / (song.bpm || 96)));
+      const mm = Math.floor(sec / 60);
+      const ss = String(sec % 60).padStart(2, '0');
+      return mm + ':' + ss;
+    }
+
     function renderSongList() {
       const container = $('songList');
       const stats = Storage.loadStats();
@@ -303,6 +316,7 @@
 
         const earned = stats.songStars[song.id] || 0;
         const diffStars = '★'.repeat(song.difficulty || 1);
+        const durText = formatSongDuration(song);
 
         const info = document.createElement('div');
         info.className = 'song-item-info';
@@ -312,7 +326,7 @@
         info.querySelector('.song-item-title').textContent = song.title;
         info.querySelector('.song-item-meta').textContent =
           (song.isCustom ? '导入曲目' : '难度 ' + diffStars) +
-          ' · ' + song.bpm + ' BPM · ' + song.notes.length + ' 音符' +
+          ' · 时长 ' + durText + ' · ' + song.bpm + ' BPM · ' + song.notes.length + ' 音符' +
           (song.subtitle ? ' · ' + song.subtitle : '');
 
         const right = document.createElement('div');
