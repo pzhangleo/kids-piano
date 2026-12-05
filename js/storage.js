@@ -14,6 +14,7 @@
     timbre: 'piano',
     volume: 0.85,
     sustain: false,
+    lockLandscape: true,
   };
 
   function getTodayKey() {

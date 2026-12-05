@@ -879,13 +879,17 @@
       }
     });
 
-    // Interactive seek bar (tap + drag)
+    // Interactive seek bar (tap + drag, supports rotated forced-landscape mode too)
     const seekBar = $('practiceSeekBar');
     let isSeeking = false;
-    function seekFromClientX(clientX) {
+    function seekFromPoint(clientX, clientY) {
       const rect = seekBar.querySelector('.practice-seek-track').getBoundingClientRect();
-      if (rect.width <= 0) return;
-      const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+      const rotated = document.body.classList.contains('force-landscape-rotated');
+      const span = rotated ? rect.height : rect.width;
+      if (span <= 0) return;
+      const ratio = rotated
+        ? Math.max(0, Math.min(1, (clientY - rect.top) / rect.height))
+        : Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
       $('practiceResultOverlay').hidden = true;
       waterfall.seekToRatio(ratio);
     }
@@ -894,11 +898,11 @@
       e.preventDefault();
       isSeeking = true;
       try { seekBar.setPointerCapture(e.pointerId); } catch (_) {}
-      seekFromClientX(e.clientX);
+      seekFromPoint(e.clientX, e.clientY);
     });
     seekBar.addEventListener('pointermove', (e) => {
       if (!isSeeking) return;
-      seekFromClientX(e.clientX);
+      seekFromPoint(e.clientX, e.clientY);
     });
     const endSeek = () => { isSeeking = false; };
     seekBar.addEventListener('pointerup', endSeek);
@@ -1011,18 +1015,56 @@
     document.addEventListener('fullscreenchange', updateFullscreenUi);
     document.addEventListener('webkitfullscreenchange', updateFullscreenUi);
 
-    // Portrait hint
+    // Forced Landscape Lock + Portrait hint
     let portraitDismissed = false;
-    function checkOrientation() {
-      const isNarrowPortrait = window.innerHeight > window.innerWidth && window.innerWidth < 700;
-      $('portraitBanner').hidden = portraitDismissed || !isNarrowPortrait;
+
+    function tryNativeOrientationLock(lock) {
+      if (!screen.orientation) return;
+      if (lock && typeof screen.orientation.lock === 'function') {
+        screen.orientation.lock('landscape').catch(() => {});
+      } else if (!lock && typeof screen.orientation.unlock === 'function') {
+        try { screen.orientation.unlock(); } catch (_) {}
+      }
     }
+
+    function applyLandscapeLock() {
+      const isPortrait = window.innerHeight > window.innerWidth;
+      const shouldRotate = !!prefs.lockLandscape && isPortrait;
+      const prev = document.body.classList.contains('force-landscape-rotated');
+      document.body.classList.toggle('force-landscape-rotated', shouldRotate);
+
+      const isNarrowPortrait = !shouldRotate && isPortrait && window.innerWidth < 700;
+      $('portraitBanner').hidden = portraitDismissed || !isNarrowPortrait;
+
+      if (prev !== shouldRotate && currentMode === 'practice') {
+        window.requestAnimationFrame(() => waterfall.resize());
+      }
+    }
+
+    function syncLockLandscape(enabled, notify) {
+      prefs.lockLandscape = !!enabled;
+      Storage.savePrefs(prefs);
+      $('lockLandscapeBtn').classList.toggle('active', prefs.lockLandscape);
+      $('lockLandscapeBtn').textContent = prefs.lockLandscape ? '已开启' : '已关闭';
+      tryNativeOrientationLock(prefs.lockLandscape);
+      applyLandscapeLock();
+      if (notify) {
+        showToast(prefs.lockLandscape ? '已开启强制横屏（竖拿也保持横屏）' : '已关闭强制横屏');
+      }
+    }
+
+    $('lockLandscapeBtn').addEventListener('click', () => {
+      syncLockLandscape(!prefs.lockLandscape, true);
+    });
 
     $('dismissPortraitBtn').addEventListener('click', () => {
       portraitDismissed = true;
       $('portraitBanner').hidden = true;
     });
-    window.addEventListener('resize', checkOrientation);
+    window.addEventListener('resize', applyLandscapeLock);
+    window.addEventListener('orientationchange', () => {
+      window.setTimeout(applyLandscapeLock, 80);
+    });
 
     // Practice time tracker (records active time every 15s)
     window.setInterval(() => {
@@ -1038,34 +1080,54 @@
     syncLabelMode(prefs.labelMode);
     syncRainbow(prefs.rainbow);
     syncSustain(!!prefs.sustain, false);
+    syncLockLandscape(prefs.lockLandscape !== false, false);
     updateRecordingsUi(false, null);
     handleRangeChange(keyboard.getRangeInfo());
     refreshStatsUi();
-    checkOrientation();
 
-    // Force refresh button (clears SW & CacheStorage without touching localStorage stats/recordings)
-    $('forceRefreshBtn').addEventListener('click', () => {
-      showToast('正在清除页面缓存并拉取最新版…');
-      const tasks = [];
-      if ('serviceWorker' in navigator) {
-        tasks.push(
-          navigator.serviceWorker.getRegistrations().then((regs) =>
-            Promise.all(regs.map((r) => r.unregister()))
-          ).catch(() => {})
-        );
-      }
-      if ('caches' in window) {
-        tasks.push(
-          caches.keys().then((keys) =>
-            Promise.all(keys.map((k) => caches.delete(k)))
-          ).catch(() => {})
-        );
-      }
-      Promise.all(tasks).finally(() => {
-        const base = window.location.href.split('?')[0];
-        window.location.replace(base + '?v=' + Date.now());
-      });
-    });
+    // Force update / pull latest from network (preserves localStorage stats & recordings)
+    let isUpdatingApp = false;
+    function forceUpdateApp() {
+      if (isUpdatingApp) return;
+      isUpdatingApp = true;
+      $('topbarRefreshBtn').classList.add('spinning');
+      showToast('正在连接服务器拉取最新版本…');
+
+      // First verify network reachability so offline users don't lose the page
+      fetch('./index.html?ping=' + Date.now(), { cache: 'reload' })
+        .then((resp) => {
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          const tasks = [];
+          if ('serviceWorker' in navigator) {
+            tasks.push(
+              navigator.serviceWorker
+                .getRegistrations()
+                .then((regs) => Promise.all(regs.map((r) => r.unregister())))
+                .catch(() => {})
+            );
+          }
+          if ('caches' in window) {
+            tasks.push(
+              caches
+                .keys()
+                .then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
+                .catch(() => {})
+            );
+          }
+          return Promise.all(tasks).then(() => {
+            const base = window.location.href.split('?')[0];
+            window.location.replace(base + '?v=' + Date.now());
+          });
+        })
+        .catch(() => {
+          isUpdatingApp = false;
+          $('topbarRefreshBtn').classList.remove('spinning');
+          showToast('当前无法连接服务器，请检查 Wi-Fi 后重试');
+        });
+    }
+
+    $('topbarRefreshBtn').addEventListener('click', forceUpdateApp);
+    $('forceRefreshBtn').addEventListener('click', forceUpdateApp);
 
     // Register Service Worker for offline PWA caching (when served via HTTPS or localhost)
     if (

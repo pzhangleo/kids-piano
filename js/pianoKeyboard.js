@@ -183,6 +183,10 @@
       });
     }
 
+    _isRotatedLandscape() {
+      return document.body.classList.contains('force-landscape-rotated');
+    }
+
     /**
      * Returns pixel X and width of a MIDI key relative to a target DOMRect (e.g., waterfall canvas).
      */
@@ -190,17 +194,21 @@
       const layout = this.keyLayouts.get(midi);
       if (!layout) return null;
       const kbRect = this.container.getBoundingClientRect();
-      const offsetX = kbRect.left - targetRect.left;
+      const rotated = this._isRotatedLandscape();
+      const offsetX = rotated ? (kbRect.top - targetRect.top) : (kbRect.left - targetRect.left);
+      const kbWidth = rotated ? kbRect.height : kbRect.width;
       return {
-        x: offsetX + (layout.leftPct / 100) * kbRect.width,
-        width: (layout.widthPct / 100) * kbRect.width,
+        x: offsetX + (layout.leftPct / 100) * kbWidth,
+        width: (layout.widthPct / 100) * kbWidth,
         isBlack: layout.isBlack,
       };
     }
 
     getWhiteLaneRectsRelativeTo(targetRect) {
       const kbRect = this.container.getBoundingClientRect();
-      const offsetX = kbRect.left - targetRect.left;
+      const rotated = this._isRotatedLandscape();
+      const offsetX = rotated ? (kbRect.top - targetRect.top) : (kbRect.left - targetRect.left);
+      const kbWidth = rotated ? kbRect.height : kbRect.width;
       const list = [];
       for (let i = 0; i < this.whiteMidis.length; i++) {
         const midi = this.whiteMidis[i];
@@ -208,8 +216,8 @@
         list.push({
           midi,
           isC: MT.getPitchClass(midi) === 0,
-          x: offsetX + (layout.leftPct / 100) * kbRect.width,
-          width: (layout.widthPct / 100) * kbRect.width,
+          x: offsetX + (layout.leftPct / 100) * kbWidth,
+          width: (layout.widthPct / 100) * kbWidth,
         });
       }
       return list;
@@ -272,8 +280,13 @@
         return null;
       }
 
-      const relXPct = ((clientX - rect.left) / rect.width) * 100;
-      const relYPct = ((clientY - rect.top) / rect.height) * 100;
+      const rotated = this._isRotatedLandscape();
+      const relXPct = rotated
+        ? ((clientY - rect.top) / rect.height) * 100
+        : ((clientX - rect.left) / rect.width) * 100;
+      const relYPct = rotated
+        ? ((rect.right - clientX) / rect.width) * 100
+        : ((clientY - rect.top) / rect.height) * 100;
 
       // Check black keys first in upper 60%
       if (relYPct <= 60) {

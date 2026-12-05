@@ -15,7 +15,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
-  <link rel="stylesheet" href="styles.css?v=10" />
+  <link rel="stylesheet" href="styles.css?v=11" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -76,6 +76,16 @@
             <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
           </svg>
           <span id="headerStarsCount" class="stars-pill">0</span>
+        </button>
+
+        <!-- Force Update / Pull Latest -->
+        <button id="topbarRefreshBtn" class="icon-btn" title="强制拉取最新版本（不丢失练琴记录）" aria-label="强制更新">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <polyline points="1 20 1 14 7 14"></polyline>
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+          </svg>
+          <span class="btn-label">更新</span>
         </button>
 
         <!-- Fullscreen Toggle -->
@@ -318,11 +328,15 @@
         <button id="settingsRainbowBtn" class="toggle-pill active" type="button">已开启</button>
       </div>
       <div class="popover-row inline">
+        <span>强制横屏显示</span>
+        <button id="lockLandscapeBtn" class="toggle-pill active" type="button">已开启</button>
+      </div>
+      <div class="popover-row inline">
         <span>音量大小</span>
         <input id="volumeSlider" type="range" min="20" max="100" value="85" />
       </div>
       <div class="popover-row inline">
-        <span>当前版本 v10</span>
+        <span>当前版本 v11</span>
         <button id="forceRefreshBtn" class="ghost-btn small" type="button" title="清除页面缓存并拉取最新版本（不影响练琴记录和录音）">强制刷新</button>
       </div>
     </div>
@@ -397,16 +411,16 @@
   </div>
 
   <!-- Scripts (works both via HTTP/NAS and directly via local file://) -->
-  <script src="js/musicTheory.js?v=10"></script>
-  <script src="js/audioEngine.js?v=10"></script>
-  <script src="js/metronome.js?v=10"></script>
-  <script src="js/midiParser.js?v=10"></script>
-  <script src="js/songs.js?v=10"></script>
-  <script src="js/storage.js?v=10"></script>
-  <script src="js/pianoKeyboard.js?v=10"></script>
-  <script src="js/recorder.js?v=10"></script>
-  <script src="js/waterfallPlayer.js?v=10"></script>
-  <script src="js/noteQuiz.js?v=10"></script>
-  <script src="js/app.js?v=10"></script>
+  <script src="js/musicTheory.js?v=11"></script>
+  <script src="js/audioEngine.js?v=11"></script>
+  <script src="js/metronome.js?v=11"></script>
+  <script src="js/midiParser.js?v=11"></script>
+  <script src="js/songs.js?v=11"></script>
+  <script src="js/storage.js?v=11"></script>
+  <script src="js/pianoKeyboard.js?v=11"></script>
+  <script src="js/recorder.js?v=11"></script>
+  <script src="js/waterfallPlayer.js?v=11"></script>
+  <script src="js/noteQuiz.js?v=11"></script>
+  <script src="js/app.js?v=11"></script>
 </body>
 </html>

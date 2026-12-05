@@ -1,23 +1,23 @@
-const CACHE_NAME = 'kids-piano-v10';
+const CACHE_NAME = 'kids-piano-v11';
 
 const PRECACHE_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=10',
+  './styles.css?v=11',
   './manifest.webmanifest',
   './icons/icon.svg',
   './icons/icon-maskable.svg',
-  './js/musicTheory.js?v=10',
-  './js/audioEngine.js?v=10',
-  './js/metronome.js?v=10',
-  './js/midiParser.js?v=10',
-  './js/songs.js?v=10',
-  './js/storage.js?v=10',
-  './js/pianoKeyboard.js?v=10',
-  './js/recorder.js?v=10',
-  './js/waterfallPlayer.js?v=10',
-  './js/noteQuiz.js?v=10',
-  './js/app.js?v=10',
+  './js/musicTheory.js?v=11',
+  './js/audioEngine.js?v=11',
+  './js/metronome.js?v=11',
+  './js/midiParser.js?v=11',
+  './js/songs.js?v=11',
+  './js/storage.js?v=11',
+  './js/pianoKeyboard.js?v=11',
+  './js/recorder.js?v=11',
+  './js/waterfallPlayer.js?v=11',
+  './js/noteQuiz.js?v=11',
+  './js/app.js?v=11',
 ];
 
 self.addEventListener('install', (event) => {

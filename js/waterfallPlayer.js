@@ -51,14 +51,16 @@
     resize() {
       const parent = this.canvas.parentElement;
       if (!parent) return;
-      const rect = parent.getBoundingClientRect();
-      if (rect.width === 0 || rect.height === 0) return;
+      // Use clientWidth/clientHeight so internal canvas coordinates remain accurate even under CSS 90deg rotation
+      const w = parent.clientWidth;
+      const h = parent.clientHeight;
+      if (w === 0 || h === 0) return;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      this.canvas.width = Math.round(rect.width * dpr);
-      this.canvas.height = Math.round(rect.height * dpr);
+      this.canvas.width = Math.round(w * dpr);
+      this.canvas.height = Math.round(h * dpr);
       this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      this.width = rect.width;
-      this.height = rect.height;
+      this.width = w;
+      this.height = h;
       this.render();
     }
 
