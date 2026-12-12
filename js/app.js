@@ -301,6 +301,7 @@
       const filtered = all.filter((s) => {
         if (currentSongFilter === 'all') return true;
         if (currentSongFilter === 'classic') return s.category === 'classic';
+        if (currentSongFilter === 'pop') return s.category === 'pop';
         if (currentSongFilter === 'custom') return !!s.isCustom;
         return !s.isCustom && String(s.difficulty) === currentSongFilter;
       });
