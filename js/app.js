@@ -246,7 +246,7 @@
       $('practiceResultOverlay').hidden = true;
 
       if (autoFitKeyboard !== false) {
-        const fit = MT.fitRangeForNotes(song.notes, prefs.keySize);
+        const fit = song.preferredRange || MT.fitRangeForNotes(song.notes, prefs.keySize);
         if (fit.size !== prefs.keySize || fit.baseOctave !== prefs.baseOctave) {
           keyboard.setOptions({ keySize: fit.size, baseOctave: fit.baseOctave });
         }

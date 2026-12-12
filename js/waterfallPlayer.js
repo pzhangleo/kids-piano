@@ -384,11 +384,20 @@
     _updateWaitTargets() {
       const pendingAtLine = [];
       let earliestBeat = Infinity;
+      const range = this.keyboard.getRangeInfo();
+      const effBpm = (this.song && this.song.bpm ? this.song.bpm : 96) * this.speed;
 
       for (let i = 0; i < this.notes.length; i++) {
         const note = this.notes[i];
         if (note.status !== 'pending') continue;
         if (note.b <= this.currentBeat + 0.03) {
+          // Auto-play off-screen deep bass / high notes as accompaniment so Wait mode never stalls
+          if (note.n < range.startMidi || note.n > range.endMidi) {
+            note.status = 'hit';
+            const durSec = Math.min(2.2, Math.max(0.2, (note.d * 60) / effBpm));
+            this.audio.playShortNote(note.n, durSec, 0.56);
+            continue;
+          }
           if (earliestBeat === Infinity) earliestBeat = note.b;
           if (note.b <= earliestBeat + 0.08) {
             pendingAtLine.push(note);
