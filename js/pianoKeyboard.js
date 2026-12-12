@@ -50,9 +50,21 @@
       this.holdCounts = new Map();     // midi -> count of user inputs
       this.demoActive = new Set();     // midi notes currently held by demo playback
       this.targetNotes = new Set();    // midi notes highlighted as targets
+      this._cachedRect = null;
 
       this.render();
       this._bindEvents();
+    }
+
+    invalidateRectCache() {
+      this._cachedRect = null;
+    }
+
+    _getRect() {
+      if (!this._cachedRect || this._cachedRect.width === 0) {
+        this._cachedRect = this.container.getBoundingClientRect();
+      }
+      return this._cachedRect;
     }
 
     setOptions(patch) {
@@ -158,6 +170,7 @@
       }
 
       this.container.appendChild(frag);
+      this.invalidateRectCache();
       this._updateKeyAppearances();
     }
 
@@ -193,7 +206,7 @@
     getKeyRectRelativeTo(midi, targetRect) {
       const layout = this.keyLayouts.get(midi);
       if (!layout) return null;
-      const kbRect = this.container.getBoundingClientRect();
+      const kbRect = this._getRect();
       const rotated = this._isRotatedLandscape();
       const offsetX = rotated ? (kbRect.top - targetRect.top) : (kbRect.left - targetRect.left);
       const kbWidth = rotated ? kbRect.height : kbRect.width;
@@ -205,7 +218,7 @@
     }
 
     getWhiteLaneRectsRelativeTo(targetRect) {
-      const kbRect = this.container.getBoundingClientRect();
+      const kbRect = this._getRect();
       const rotated = this._isRotatedLandscape();
       const offsetX = rotated ? (kbRect.top - targetRect.top) : (kbRect.left - targetRect.left);
       const kbWidth = rotated ? kbRect.height : kbRect.width;
@@ -270,7 +283,7 @@
     }
 
     _hitTest(clientX, clientY) {
-      const rect = this.container.getBoundingClientRect();
+      const rect = this._getRect();
       if (
         clientX < rect.left ||
         clientX > rect.right ||
@@ -351,14 +364,22 @@
     }
 
     _bindEvents() {
-      // Prevent iOS Safari scroll/zoom gesture on keyboard
+      // Prevent iOS Safari scroll/zoom/multitasking gesture delay on keyboard
       this.container.addEventListener('touchstart', (e) => {
         e.preventDefault();
       }, { passive: false });
+      this.container.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+      }, { passive: false });
+      this.container.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+      });
 
       this.container.addEventListener('pointerdown', (e) => {
         if (e.button && e.button !== 0) return;
         e.preventDefault();
+        // Refresh cached rect once on initial touch down, then reuse for all 240Hz pointermove events
+        this._cachedRect = this.container.getBoundingClientRect();
         try {
           this.container.setPointerCapture(e.pointerId);
         } catch (_) {}
@@ -420,6 +441,8 @@
         this._releaseNote(midi);
       });
 
+      window.addEventListener('resize', () => this.invalidateRectCache());
+      window.addEventListener('orientationchange', () => this.invalidateRectCache());
       window.addEventListener('blur', () => this.releaseAllUserNotes());
       document.addEventListener('visibilitychange', () => {
         if (document.hidden) this.releaseAllUserNotes();

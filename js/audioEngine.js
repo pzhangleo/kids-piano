@@ -43,6 +43,7 @@
       this.sustain = false;
       this.sustainedNotes = new Set();
       this.activeVoices = new Map(); // midi -> voice
+      this.maxPolyphony = 24;
       this._unlocked = false;
 
       // Sample storage
@@ -279,6 +280,17 @@
         this.activeVoices.delete(midi);
       }
 
+      // Enforce polyphony cap so rapid glissandos with sustain on never overload iPad Safari
+      if (this.activeVoices.size >= this.maxPolyphony) {
+        const oldestMidi = this.activeVoices.keys().next().value;
+        if (oldestMidi !== undefined) {
+          const oldestVoice = this.activeVoices.get(oldestMidi);
+          this.activeVoices.delete(oldestMidi);
+          this.sustainedNotes.delete(oldestMidi);
+          this._stopVoice(oldestVoice, now, 0.05);
+        }
+      }
+
       let voice;
       if (this.timbre === 'musicbox') {
         voice = this._triggerMusicBox(midi, vel, now);
@@ -295,7 +307,38 @@
         }
       }
 
+      voice.midi = midi;
+      this._attachNaturalEndCleanup(voice);
       this.activeVoices.set(midi, voice);
+    }
+
+    _attachNaturalEndCleanup(voice) {
+      if (!voice || !voice.nodes || voice.nodes.length === 0) return;
+      const primaryNode = voice.nodes[0];
+      primaryNode.onended = () => {
+        this._disconnectVoiceGraph(voice);
+        if (voice.midi !== undefined && this.activeVoices.get(voice.midi) === voice) {
+          this.activeVoices.delete(voice.midi);
+          this.sustainedNotes.delete(voice.midi);
+        }
+      };
+    }
+
+    _disconnectVoiceGraph(voice) {
+      if (!voice || voice.disconnected) return;
+      voice.disconnected = true;
+      if (voice._cleanupTimer) {
+        window.clearTimeout(voice._cleanupTimer);
+        voice._cleanupTimer = null;
+      }
+      if (voice.cleanupNodes) {
+        for (let i = 0; i < voice.cleanupNodes.length; i++) {
+          try { voice.cleanupNodes[i].disconnect(); } catch (_) {}
+        }
+      }
+      if (voice.releaseGain) {
+        try { voice.releaseGain.disconnect(); } catch (_) {}
+      }
     }
 
     noteOff(midi) {
@@ -347,6 +390,10 @@
       } catch (_) {
         // ignore
       }
+      // Guarantee AudioNode graph disconnection in WebKit/Safari after release finishes
+      voice._cleanupTimer = window.setTimeout(() => {
+        this._disconnectVoiceGraph(voice);
+      }, Math.ceil((releaseSec + 0.12) * 1000));
     }
 
     _triggerSampledPiano(midi, vel, now, sample) {
@@ -377,7 +424,7 @@
       releaseGain.connect(this.masterGain);
 
       src.start(now);
-      return { releaseGain, nodes: [src], stopped: false };
+      return { releaseGain, nodes: [src], cleanupNodes: [src, filter, velGain], stopped: false };
     }
 
     _triggerFallbackPiano(midi, vel, now) {
@@ -406,6 +453,7 @@
       releaseGain.connect(this.masterGain);
 
       const nodes = [];
+      const cleanupNodes = [filter, envGain];
       [-1.5, 1.5].forEach((detune, idx) => {
         const osc = ctx.createOscillator();
         if (this.pianoWave) {
@@ -422,9 +470,10 @@
         osc.start(now);
         osc.stop(now + sustainDecay + 0.15);
         nodes.push(osc);
+        cleanupNodes.push(osc, g);
       });
 
-      return { releaseGain, nodes, stopped: false };
+      return { releaseGain, nodes, cleanupNodes, stopped: false };
     }
 
     _triggerElectricPiano(midi, vel, now) {
@@ -445,6 +494,7 @@
       releaseGain.connect(this.masterGain);
 
       const nodes = [];
+      const cleanupNodes = [envGain];
       // Warm Rhodes-style fundamental + bell tine overtone
       const partials = [
         { mult: 1.0, gain: 0.78, dur: decay },
@@ -466,9 +516,10 @@
         osc.start(now);
         osc.stop(now + decay + 0.1);
         nodes.push(osc);
+        cleanupNodes.push(osc, g);
       });
 
-      return { releaseGain, nodes, stopped: false };
+      return { releaseGain, nodes, cleanupNodes, stopped: false };
     }
 
     _triggerMusicBox(midi, vel, now) {
@@ -488,6 +539,7 @@
       releaseGain.connect(this.masterGain);
 
       const nodes = [];
+      const cleanupNodes = [envGain];
       const partials = [
         { mult: 1.0, gain: 0.78, dur: decay },
         { mult: 2.0, gain: 0.22, dur: 0.85 },
@@ -507,9 +559,10 @@
         osc.start(now);
         osc.stop(now + decay + 0.1);
         nodes.push(osc);
+        cleanupNodes.push(osc, g);
       });
 
-      return { releaseGain, nodes, stopped: false };
+      return { releaseGain, nodes, cleanupNodes, stopped: false };
     }
 
     _triggerMarimba(midi, vel, now) {
@@ -529,6 +582,7 @@
       releaseGain.connect(this.masterGain);
 
       const nodes = [];
+      const cleanupNodes = [envGain];
       const osc1 = ctx.createOscillator();
       osc1.type = 'sine';
       osc1.frequency.setValueAtTime(freq, now);
@@ -536,6 +590,7 @@
       osc1.start(now);
       osc1.stop(now + decay + 0.05);
       nodes.push(osc1);
+      cleanupNodes.push(osc1);
 
       if (freq * 4 < 11000) {
         const osc2 = ctx.createOscillator();
@@ -549,9 +604,10 @@
         osc2.start(now);
         osc2.stop(now + 0.08);
         nodes.push(osc2);
+        cleanupNodes.push(osc2, g2);
       }
 
-      return { releaseGain, nodes, stopped: false };
+      return { releaseGain, nodes, cleanupNodes, stopped: false };
     }
 
     playCountInTick(isFinal) {
@@ -568,6 +624,9 @@
       gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.048);
       osc.connect(gain);
       gain.connect(this.masterGain || ctx.destination);
+      osc.onended = () => {
+        try { osc.disconnect(); gain.disconnect(); } catch (_) {}
+      };
       osc.start(now);
       osc.stop(now + 0.055);
     }
@@ -588,6 +647,9 @@
         g.gain.exponentialRampToValueAtTime(0.0005, t + 0.4);
         osc.connect(g);
         g.connect(this.masterGain);
+        osc.onended = () => {
+          try { osc.disconnect(); g.disconnect(); } catch (_) {}
+        };
         osc.start(t);
         osc.stop(t + 0.45);
       });

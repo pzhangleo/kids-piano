@@ -642,14 +642,13 @@ body.force-landscape-rotated .app-shell {
   top: 12px;
   left: 50%;
   transform: translateX(-50%);
-  background: rgba(30, 36, 48, 0.82);
+  background: rgba(30, 36, 48, 0.9);
   color: #FFFFFF;
   font-size: 13px;
   font-weight: 500;
   padding: 6px 14px;
   border-radius: 999px;
   pointer-events: none;
-  backdrop-filter: blur(6px);
 }
 
 .result-overlay {

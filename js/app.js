@@ -223,6 +223,7 @@
       $('octaveUpBtn').classList.toggle('is-high', status.kind === 'high');
 
       syncKeySizeButtons(info.keySize);
+      waterfall.invalidateLayout();
       if (currentMode === 'practice') {
         waterfall.render();
       } else if (currentMode === 'quiz' && quiz.targetMidi !== null) {
@@ -1050,8 +1051,11 @@
       const isNarrowPortrait = !shouldRotate && isPortrait && window.innerWidth < 700;
       $('portraitBanner').hidden = portraitDismissed || !isNarrowPortrait;
 
-      if (prev !== shouldRotate && currentMode === 'practice') {
-        window.requestAnimationFrame(() => waterfall.resize());
+      if (prev !== shouldRotate) {
+        keyboard.invalidateRectCache();
+        if (currentMode === 'practice') {
+          window.requestAnimationFrame(() => waterfall.resize());
+        }
       }
     }
 

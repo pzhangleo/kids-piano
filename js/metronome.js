@@ -92,6 +92,9 @@
 
       osc.connect(gain);
       gain.connect(this.audio.masterGain || ctx.destination);
+      osc.onended = () => {
+        try { osc.disconnect(); gain.disconnect(); } catch (_) {}
+      };
       osc.start(time);
       osc.stop(time + 0.05);
     }

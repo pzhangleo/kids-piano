@@ -38,6 +38,13 @@
       this.loopB = null;
       this._countInTimers = [];
 
+      // Cached layout geometry to avoid 60fps forced synchronous reflow in Safari
+      this._canvasRect = null;
+      this._cachedLanes = null;
+      this._cachedKeyRects = new Map();
+      this._lastProgressPermille = -1;
+      this._dirtyWhileWaiting = true;
+
       this.beatsVisible = 4.2;
       this.particles = [];
       this.wrongTaps = 0;
@@ -48,9 +55,36 @@
       window.addEventListener('resize', () => this.resize());
     }
 
+    invalidateLayout() {
+      this._canvasRect = null;
+      this._cachedLanes = null;
+      this._cachedKeyRects.clear();
+      this._dirtyWhileWaiting = true;
+    }
+
+    _ensureLayoutCache() {
+      if (!this._canvasRect || this._canvasRect.width === 0 || !this._cachedLanes) {
+        this._canvasRect = this.canvas.getBoundingClientRect();
+        this._cachedLanes = this.keyboard.getWhiteLaneRectsRelativeTo(this._canvasRect);
+        this._cachedKeyRects.clear();
+      }
+    }
+
+    _getCachedKeyRect(midi) {
+      this._ensureLayoutCache();
+      if (this._cachedKeyRects.has(midi)) {
+        return this._cachedKeyRects.get(midi);
+      }
+      const kr = this.keyboard.getKeyRectRelativeTo(midi, this._canvasRect);
+      this._cachedKeyRects.set(midi, kr);
+      return kr;
+    }
+
     resize() {
       const parent = this.canvas.parentElement;
       if (!parent) return;
+      this.keyboard.invalidateRectCache();
+      this.invalidateLayout();
       // Use clientWidth/clientHeight so internal canvas coordinates remain accurate even under CSS 90deg rotation
       const w = parent.clientWidth;
       const h = parent.clientHeight;
@@ -113,9 +147,19 @@
       }
       this.keyboard.setTargetNotes([]);
       this.cb.onWaitingChange(false);
-      this.cb.onProgress(Math.max(0, Math.min(1, this.currentBeat / this.totalBeats)));
+      this._lastProgressPermille = -1;
+      this._emitProgress(Math.max(0, Math.min(1, this.currentBeat / this.totalBeats)));
       this.cb.onStateChange(false);
+      this._dirtyWhileWaiting = true;
       this.render();
+    }
+
+    _emitProgress(ratio) {
+      const permille = Math.round(ratio * 1000);
+      if (permille !== this._lastProgressPermille) {
+        this._lastProgressPermille = permille;
+        this.cb.onProgress(ratio);
+      }
     }
 
     seekToRatio(ratio) {
@@ -131,7 +175,8 @@
       }
       this.keyboard.setTargetNotes([]);
       this.cb.onWaitingChange(false);
-      this.cb.onProgress(clamped);
+      this._emitProgress(clamped);
+      this._dirtyWhileWaiting = true;
       this.render();
     }
 
@@ -306,6 +351,7 @@
 
         if (matched) {
           matched.status = 'hit';
+          this._dirtyWhileWaiting = true;
           this._spawnSparkle(midi);
           // Re-check waiting targets immediately
           this._updateWaitTargets();
@@ -425,12 +471,17 @@
     }
 
     _spawnSparkle(midi) {
-      const rect = this.canvas.getBoundingClientRect();
-      const keyRect = this.keyboard.getKeyRectRelativeTo(midi, rect);
+      const keyRect = this._getCachedKeyRect(midi);
       if (!keyRect) return;
+      this._dirtyWhileWaiting = true;
       const cx = keyRect.x + keyRect.width / 2;
       const cy = this.height - 6;
       const color = MT.getNoteColor(midi);
+
+      // Cap total active particles at 48 so fast passages stay silky smooth on older iPads
+      if (this.particles.length > 48) {
+        this.particles.splice(0, this.particles.length - 40);
+      }
 
       for (let i = 0; i < 8; i++) {
         const angle = -Math.PI * (0.15 + Math.random() * 0.7);
@@ -522,14 +573,19 @@
       }
 
       const progress = Math.max(0, Math.min(1, this.currentBeat / this.totalBeats));
-      this.cb.onProgress(progress);
+      this._emitProgress(progress);
 
       // Handle A-B loop wrap seamlessly
       if (this.loopA !== null && this.loopB !== null && this.currentBeat >= this.loopB + 0.15) {
         this._jumpToLoopStart();
+        this._dirtyWhileWaiting = true;
       }
 
-      this.render();
+      // Skip redundant Canvas GPU redraws when paused in Wait mode with no active particles
+      if (!this.isWaiting || this.particles.length > 0 || this._dirtyWhileWaiting) {
+        this.render();
+        this._dirtyWhileWaiting = false;
+      }
 
       if (this.loopB === null && this.currentBeat >= this.totalBeats + 0.65) {
         this._finishSong();
@@ -547,8 +603,8 @@
 
       ctx.clearRect(0, 0, w, h);
 
-      const canvasRect = this.canvas.getBoundingClientRect();
-      const lanes = this.keyboard.getWhiteLaneRectsRelativeTo(canvasRect);
+      this._ensureLayoutCache();
+      const lanes = this._cachedLanes;
 
       // 1. Subtle lane guide lines
       for (let i = 0; i < lanes.length; i++) {
@@ -587,7 +643,7 @@
         if (noteEnd < this.currentBeat - 0.4) continue;
         if (note.b > this.currentBeat + this.beatsVisible + 0.5) break;
 
-        const keyRect = this.keyboard.getKeyRectRelativeTo(note.n, canvasRect);
+        const keyRect = this._getCachedKeyRect(note.n);
         if (!keyRect) continue;
 
         const yBottom = h - (note.b - this.currentBeat) * pxPerBeat;
