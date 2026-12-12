@@ -5,7 +5,7 @@
 ## 功能亮点
 
 - **平板横屏触控优化**：支持多点触控弹和弦与手指滑奏，禁用误缩放与长按选中，支持 8 键 / 15 键 / 22 键与八度切换。
-- **100% 本地发声（零外网 CDN）**：内置 Web Audio 合成钢琴、八音盒、木琴三种音色与高精度节拍器。
+- **100% 本地发声（零外网 CDN）**：内置真实大钢琴录音采样（Yamaha C5 三角钢琴）、电钢琴、八音盒、木琴四种音色与高精度节拍器。
 - **瀑布流跟弹练习**：
   - **等待跟弹**：弹对发光琴键乐曲才继续前进，零挫折入门。
   - **示范听曲**：自动播放并点亮琴键演示。
@@ -21,7 +21,7 @@
 直接双击 `index.html` 即可在浏览器中运行，无需安装 Node.js 或任何构建工具。
 
 ### 方式二：群晖 Web Station 静态托管（最简单）
-1. 在群晖 **File Station** 中将本目录全部文件（至少包含 `index.html`、`styles.css`、`manifest.webmanifest`、`sw.js`、`icons/`、`js/`）拷贝到 `/web/piano` 目录下。
+1. 在群晖 **File Station** 中将本目录全部文件（至少包含 `index.html`、`styles.css`、`manifest.webmanifest`、`sw.js`、`icons/`、`js/`、`audio/`）拷贝到 `/web/piano` 目录下。
 2. 打开群晖 **Web Station** → **网页门户** → 新增静态网站（基于端口，如 `8088`，根目录选择 `/web/piano`）。
 3. 平板连上家里 Wi-Fi，浏览器访问 `http://群晖局域网IP:8088` 即可使用。
 
@@ -44,3 +44,4 @@
 - **允许**：个人学习、家庭练琴、教学研究等一切**非商业用途**的免费使用、修改与分享。
 - **禁止**：未经作者书面授权，**不得用于任何商业用途**（包括但不限于商业售卖、商业课程/机构部署、集成到收费或广告盈利产品中等）。
 - **要求**：二次分发时须保留本协议文本及版权声明：`Required Notice: Copyright 2026 pzhangleo (https://github.com/pzhangleo/kids-piano)`。
+- **音频采样致谢**：`audio/piano/` 目录下的三角钢琴音色采样来自 **Salamander Grand Piano V3**（作者 Alexander Holm，基于 [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) 协议授权）。

@@ -1,23 +1,44 @@
-const CACHE_NAME = 'kids-piano-v12';
+const CACHE_NAME = 'kids-piano-v13';
 
 const PRECACHE_ASSETS = [
   './',
   './index.html',
-  './styles.css?v=12',
+  './styles.css?v=13',
   './manifest.webmanifest',
   './icons/icon.svg',
   './icons/icon-maskable.svg',
-  './js/musicTheory.js?v=12',
-  './js/audioEngine.js?v=12',
-  './js/metronome.js?v=12',
-  './js/midiParser.js?v=12',
-  './js/songs.js?v=12',
-  './js/storage.js?v=12',
-  './js/pianoKeyboard.js?v=12',
-  './js/recorder.js?v=12',
-  './js/waterfallPlayer.js?v=12',
-  './js/noteQuiz.js?v=12',
-  './js/app.js?v=12',
+  './js/musicTheory.js?v=13',
+  './js/audioEngine.js?v=13',
+  './js/metronome.js?v=13',
+  './js/midiParser.js?v=13',
+  './js/songs.js?v=13',
+  './js/storage.js?v=13',
+  './js/pianoKeyboard.js?v=13',
+  './js/recorder.js?v=13',
+  './js/waterfallPlayer.js?v=13',
+  './js/noteQuiz.js?v=13',
+  './js/app.js?v=13',
+  './audio/piano/C2.mp3',
+  './audio/piano/Ds2.mp3',
+  './audio/piano/Fs2.mp3',
+  './audio/piano/A2.mp3',
+  './audio/piano/C3.mp3',
+  './audio/piano/Ds3.mp3',
+  './audio/piano/Fs3.mp3',
+  './audio/piano/A3.mp3',
+  './audio/piano/C4.mp3',
+  './audio/piano/Ds4.mp3',
+  './audio/piano/Fs4.mp3',
+  './audio/piano/A4.mp3',
+  './audio/piano/C5.mp3',
+  './audio/piano/Ds5.mp3',
+  './audio/piano/Fs5.mp3',
+  './audio/piano/A5.mp3',
+  './audio/piano/C6.mp3',
+  './audio/piano/Ds6.mp3',
+  './audio/piano/Fs6.mp3',
+  './audio/piano/A6.mp3',
+  './audio/piano/C7.mp3',
 ];
 
 self.addEventListener('install', (event) => {
@@ -40,11 +61,27 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// Network-first with cache:'no-cache' so iPad Safari always gets fresh updates on LAN,
-// and cleanly falls back to offline cache when disconnected.
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
+  // Immutable audio samples: Cache-first for instant 0ms load after initial cache
+  if (event.request.url.indexOf('/audio/piano/') !== -1) {
+    event.respondWith(
+      caches.match(event.request).then((cached) => {
+        if (cached) return cached;
+        return fetch(event.request).then((response) => {
+          if (response && response.status === 200) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          }
+          return response;
+        });
+      })
+    );
+    return;
+  }
+
+  // App code (HTML/CSS/JS): Network-first with no-cache so updates apply immediately on LAN
   event.respondWith(
     fetch(event.request, { cache: 'no-cache' })
       .then((response) => {
