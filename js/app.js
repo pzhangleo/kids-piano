@@ -143,14 +143,24 @@
 
         if (q.type === 'ear') {
           $('quizStaffWrap').hidden = true;
+          $('quizMelodyWrap').hidden = true;
           $('quizPromptMain').hidden = false;
           $('quizPromptMain').textContent = '♪ 听一听';
           $('quizPromptSub').textContent = '仔细听刚才的声音，按下对应的琴键';
           $('quizReplaySoundBtn').textContent = '再听一遍';
           $('quizReplaySoundBtn').hidden = false;
+        } else if (q.type === 'melody') {
+          $('quizStaffWrap').hidden = true;
+          $('quizMelodyWrap').hidden = false;
+          $('quizPromptMain').hidden = true;
+          $('quizMelodyBadge').textContent = '第 ' + q.level + ' 关 · ' + q.length + ' 个音';
+          $('quizPromptSub').textContent = '仔细听旋律，从 ' + q.firstInfo.solfege + '（' + q.firstInfo.name + '）开始按顺序弹出来';
+          $('quizReplaySoundBtn').textContent = '再听一遍';
+          $('quizReplaySoundBtn').hidden = false;
         } else if (q.type === 'staff') {
           const clef = q.midi < 60 ? 'bass' : 'treble';
           $('quizStaffWrap').hidden = false;
+          $('quizMelodyWrap').hidden = true;
           $('quizPromptMain').hidden = true;
           $('quizStaffBadge').textContent = clef === 'bass' ? '低音谱号' : '高音谱号';
           quizStaff.renderChord([q.midi], {
@@ -162,11 +172,50 @@
           $('quizReplaySoundBtn').hidden = false;
         } else {
           $('quizStaffWrap').hidden = true;
+          $('quizMelodyWrap').hidden = true;
           $('quizPromptMain').hidden = false;
           $('quizPromptMain').textContent = q.info.solfege + ' · ' + q.info.jianpu;
           $('quizPromptSub').textContent = '在下方找到并按下 ' + q.info.name.replace(/\d/, '') + ' 琴键';
           $('quizReplaySoundBtn').textContent = '再听一遍';
           $('quizReplaySoundBtn').hidden = true;
+        }
+      },
+      onMelodyState: function (st) {
+        const wrap = $('quizMelodyDots');
+        wrap.innerHTML = '';
+        st.notes.forEach((midi, idx) => {
+          const slot = document.createElement('span');
+          slot.className = 'melody-slot';
+          const sol = MT.describeNote(midi).solfege;
+
+          if (idx === st.playingIndex) {
+            slot.classList.add('playing');
+            slot.textContent = idx === 0 ? sol : '♪';
+          } else if (idx < st.step) {
+            slot.classList.add('done');
+            slot.textContent = sol;
+          } else if (idx === st.wrongIndex) {
+            slot.classList.add('wrong');
+            slot.textContent = idx === 0 ? sol : '?';
+          } else if (idx === 0) {
+            slot.classList.add('anchor');
+            if (!st.isPlayingPrompt && st.step === 0) slot.classList.add('current');
+            slot.textContent = sol;
+          } else {
+            if (!st.isPlayingPrompt && idx === st.step) slot.classList.add('current');
+            slot.textContent = '?';
+          }
+          wrap.appendChild(slot);
+        });
+
+        if (st.isPlayingPrompt) {
+          $('quizPromptSub').textContent = '先仔细听这段旋律…';
+        } else if (st.notes.length > 0) {
+          const first = MT.describeNote(st.notes[0]);
+          $('quizPromptSub').textContent =
+            st.step === 0
+              ? '轮到你啦！从 ' + first.solfege + '（' + first.name + '）开始按顺序弹出来'
+              : '已弹对 ' + st.step + ' / ' + st.notes.length + ' 个音，继续下一个！';
         }
       },
       onFeedback: function (fb) {
@@ -318,9 +367,14 @@
       waterfall.invalidateLayout();
       if (currentMode === 'practice') {
         waterfall.render();
-      } else if (currentMode === 'quiz' && quiz.targetMidi !== null) {
-        if (quiz.targetMidi < info.startMidi || quiz.targetMidi > info.endMidi) {
-          quiz.nextQuestion();
+      } else if (currentMode === 'quiz') {
+        if (quiz.quizType === 'melody' && quiz.melodyNotes.length > 0) {
+          const outOfRange = quiz.melodyNotes.some((m) => m < info.startMidi || m > info.endMidi);
+          if (outOfRange) quiz.nextQuestion();
+        } else if (quiz.targetMidi !== null) {
+          if (quiz.targetMidi < info.startMidi || quiz.targetMidi > info.endMidi) {
+            quiz.nextQuestion();
+          }
         }
       }
     }

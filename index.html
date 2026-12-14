@@ -15,7 +15,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
-  <link rel="stylesheet" href="styles.css?v=19" />
+  <link rel="stylesheet" href="styles.css?v=20" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -244,6 +244,7 @@
               <button data-qtype="visual" class="active" type="button">看唱名找键</button>
               <button data-qtype="staff" type="button">看五线谱找键</button>
               <button data-qtype="ear" type="button">听音找键</button>
+              <button data-qtype="melody" type="button">听旋律模仿</button>
             </div>
             <div class="quiz-stats">
               <span class="quiz-stat">连对 <strong id="quizStreak">0</strong></span>
@@ -255,6 +256,10 @@
             <div id="quizStaffWrap" class="quiz-staff-wrap" hidden>
               <span id="quizStaffBadge" class="quiz-staff-badge">高音谱号</span>
               <div id="quizStaffView" class="quiz-staff-view"></div>
+            </div>
+            <div id="quizMelodyWrap" class="quiz-melody-wrap" hidden>
+              <span id="quizMelodyBadge" class="quiz-staff-badge">第 1 关 · 3 个音</span>
+              <div id="quizMelodyDots" class="quiz-melody-dots"></div>
             </div>
             <div id="quizPromptMain" class="quiz-prompt-main">Do</div>
             <div id="quizPromptSub" class="quiz-prompt-sub">在下方找到并按下这个琴键</div>
@@ -355,7 +360,7 @@
         <input id="volumeSlider" type="range" min="20" max="100" value="85" />
       </div>
       <div class="popover-row inline">
-        <span>当前版本 v19</span>
+        <span>当前版本 v20</span>
         <button id="forceRefreshBtn" class="ghost-btn small" type="button" title="清除页面缓存并拉取最新版本（不影响练琴记录和录音）">强制刷新</button>
       </div>
     </div>
@@ -431,17 +436,17 @@
   </div>
 
   <!-- Scripts (works both via HTTP/NAS and directly via local file://) -->
-  <script src="js/musicTheory.js?v=19"></script>
-  <script src="js/audioEngine.js?v=19"></script>
-  <script src="js/metronome.js?v=19"></script>
-  <script src="js/midiParser.js?v=19"></script>
-  <script src="js/songs.js?v=19"></script>
-  <script src="js/storage.js?v=19"></script>
-  <script src="js/pianoKeyboard.js?v=19"></script>
-  <script src="js/staffView.js?v=19"></script>
-  <script src="js/recorder.js?v=19"></script>
-  <script src="js/waterfallPlayer.js?v=19"></script>
-  <script src="js/noteQuiz.js?v=19"></script>
-  <script src="js/app.js?v=19"></script>
+  <script src="js/musicTheory.js?v=20"></script>
+  <script src="js/audioEngine.js?v=20"></script>
+  <script src="js/metronome.js?v=20"></script>
+  <script src="js/midiParser.js?v=20"></script>
+  <script src="js/songs.js?v=20"></script>
+  <script src="js/storage.js?v=20"></script>
+  <script src="js/pianoKeyboard.js?v=20"></script>
+  <script src="js/staffView.js?v=20"></script>
+  <script src="js/recorder.js?v=20"></script>
+  <script src="js/waterfallPlayer.js?v=20"></script>
+  <script src="js/noteQuiz.js?v=20"></script>
+  <script src="js/app.js?v=20"></script>
 </body>
 </html>

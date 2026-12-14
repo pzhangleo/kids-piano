@@ -855,6 +855,69 @@ body.force-landscape-rotated .app-shell {
 .quiz-feedback.good { color: var(--success); }
 .quiz-feedback.try { color: #D97706; }
 
+.quiz-melody-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.quiz-melody-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.melody-slot {
+  min-width: 44px;
+  height: 44px;
+  padding: 0 10px;
+  border-radius: 12px;
+  border: 2px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+  font-size: 16px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.14s ease, background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.melody-slot.anchor {
+  background: var(--accent-soft);
+  border-color: #C7D2FE;
+  color: var(--accent);
+}
+
+.melody-slot.playing {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #FFFFFF;
+  transform: scale(1.12);
+}
+
+.melody-slot.current {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.16);
+}
+
+.melody-slot.done {
+  background: #DCFCE7;
+  border-color: #22C55E;
+  color: #15803D;
+}
+
+.melody-slot.wrong {
+  background: #FEF3C7;
+  border-color: #F59E0B;
+  color: #B45309;
+  transform: scale(0.95);
+}
+
 /* ==================== Piano Dock ==================== */
 .piano-dock {
   flex: 0 0 46%;
