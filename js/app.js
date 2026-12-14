@@ -564,8 +564,6 @@
       Storage.savePrefs(prefs);
       $('freeStaffCard').hidden = !prefs.showStaff;
       $('practiceStaffStrip').hidden = !prefs.showStaff;
-      $('quickStaffBtn').classList.toggle('active', prefs.showStaff);
-      $('practiceStaffBtn').classList.toggle('active', prefs.showStaff);
       $('settingsStaffBtn').classList.toggle('active', prefs.showStaff);
       $('settingsStaffBtn').textContent = prefs.showStaff ? '已开启' : '已关闭';
 
@@ -785,8 +783,6 @@
     // Rainbow & Staff toggles
     $('quickRainbowBtn').addEventListener('click', () => syncRainbow(!prefs.rainbow));
     $('settingsRainbowBtn').addEventListener('click', () => syncRainbow(!prefs.rainbow));
-    $('quickStaffBtn').addEventListener('click', () => syncShowStaff(!prefs.showStaff, true));
-    $('practiceStaffBtn').addEventListener('click', () => syncShowStaff(!prefs.showStaff, true));
     $('settingsStaffBtn').addEventListener('click', () => syncShowStaff(!prefs.showStaff, true));
 
     // Octave shift
