@@ -35,6 +35,40 @@
       onRangeChange: handleRangeChange,
     });
 
+    const freeStaff = new App.StaffView($('freeStaffView'), {
+      mode: 'grand',
+      width: 248,
+      height: 132,
+      lineSpacing: 8,
+      staffGap: 26,
+      rainbow: prefs.rainbow,
+      showLabels: false,
+    });
+
+    const practiceStaff = new App.StaffView($('practiceStaffView'), {
+      mode: 'grand',
+      width: 660,
+      height: 110,
+      lineSpacing: 6.4,
+      staffGap: 20,
+      rainbow: prefs.rainbow,
+      showLabels: prefs.labelMode !== 'none',
+      labelMode: prefs.labelMode,
+      compact: true,
+    });
+
+    const quizStaff = new App.StaffView($('quizStaffView'), {
+      mode: 'single',
+      width: 224,
+      height: 98,
+      lineSpacing: 9.5,
+      rainbow: false,
+      showLabels: false,
+    });
+
+    let lastFreeNotes = [];
+    let lastPracticeStaff = { columns: [], activeSlot: 0 };
+
     const waterfall = new App.WaterfallPlayer($('waterfallCanvas'), keyboard, audio, {
       onStateChange: function (playing) {
         $('playPauseBtn').textContent = playing ? '暂停' : '开始';
@@ -73,6 +107,12 @@
         }
         showPracticeResult(result);
       },
+      onStaffUpdate: function (columns, activeSlot) {
+        lastPracticeStaff = { columns: columns, activeSlot: activeSlot };
+        if (prefs.showStaff !== false) {
+          practiceStaff.renderSequence(columns, activeSlot);
+        }
+      },
     });
     waterfall.setLabelMode(prefs.labelMode);
 
@@ -102,12 +142,30 @@
         $('quizFeedback').className = 'quiz-feedback';
 
         if (q.type === 'ear') {
+          $('quizStaffWrap').hidden = true;
+          $('quizPromptMain').hidden = false;
           $('quizPromptMain').textContent = '♪ 听一听';
           $('quizPromptSub').textContent = '仔细听刚才的声音，按下对应的琴键';
+          $('quizReplaySoundBtn').textContent = '再听一遍';
+          $('quizReplaySoundBtn').hidden = false;
+        } else if (q.type === 'staff') {
+          const clef = q.midi < 60 ? 'bass' : 'treble';
+          $('quizStaffWrap').hidden = false;
+          $('quizPromptMain').hidden = true;
+          $('quizStaffBadge').textContent = clef === 'bass' ? '低音谱号' : '高音谱号';
+          quizStaff.renderChord([q.midi], {
+            singleClef: clef,
+            neutralColor: '#1E2430',
+          });
+          $('quizPromptSub').textContent = '看五线谱位置，在下方按下对应的琴键';
+          $('quizReplaySoundBtn').textContent = '听音提示';
           $('quizReplaySoundBtn').hidden = false;
         } else {
+          $('quizStaffWrap').hidden = true;
+          $('quizPromptMain').hidden = false;
           $('quizPromptMain').textContent = q.info.solfege + ' · ' + q.info.jianpu;
           $('quizPromptSub').textContent = '在下方找到并按下 ' + q.info.name.replace(/\d/, '') + ' 琴键';
+          $('quizReplaySoundBtn').textContent = '再听一遍';
           $('quizReplaySoundBtn').hidden = true;
         }
       },
@@ -117,6 +175,30 @@
         const el = $('quizFeedback');
         el.textContent = fb.message;
         el.className = 'quiz-feedback ' + (fb.correct ? 'good' : 'try');
+
+        if (fb.type === 'staff' && typeof fb.targetMidi === 'number') {
+          const clef = fb.targetMidi < 60 ? 'bass' : 'treble';
+          if (fb.correct) {
+            quizStaff.renderChord(
+              [{
+                midi: fb.targetMidi,
+                color: '#10B981',
+                label: MT.formatKeyLabel(fb.targetMidi, 'solfege'),
+              }],
+              { singleClef: clef }
+            );
+          } else if (typeof fb.wrongMidi === 'number') {
+            // Only draw wrong comparison note on the same clef to keep visual clean
+            const wrongOnSameClef =
+              (clef === 'treble' && fb.wrongMidi >= 53) ||
+              (clef === 'bass' && fb.wrongMidi <= 67);
+            quizStaff.renderChord([fb.targetMidi], {
+              singleClef: clef,
+              neutralColor: '#1E2430',
+              wrongMidi: wrongOnSameClef ? fb.wrongMidi : undefined,
+            });
+          }
+        }
       },
       onStarEarned: function (count) {
         Storage.addQuizStar(count);
@@ -164,14 +246,24 @@
 
     function updateFreeNoteDisplay() {
       const active = keyboard.getActiveUserNotes();
-      if (active.length === 0) return;
+      if (active.length === 0) {
+        if (prefs.showStaff !== false) {
+          freeStaff.renderChord(lastFreeNotes, { ghost: true });
+        }
+        return;
+      }
 
+      lastFreeNotes = active.slice();
       const infos = active.map((m) => MT.describeNote(m));
       $('freeNoteMain').textContent = infos.map((i) => i.solfege).join('  ');
       $('freeNoteMain').style.color = infos.length === 1 ? infos[0].color : 'var(--text)';
       $('freeNoteSub').textContent = infos
         .map((i) => i.name + '（简谱 ' + i.jianpu + '）')
         .join(' · ');
+
+      if (prefs.showStaff !== false) {
+        freeStaff.renderChord(active, { ghost: false });
+      }
     }
 
     function getStandardOctave(keySize) {
@@ -435,6 +527,13 @@
       Storage.savePrefs(prefs);
       keyboard.setOptions({ labelMode: mode });
       waterfall.setLabelMode(mode);
+      practiceStaff.setOptions({
+        labelMode: mode,
+        showLabels: mode !== 'none',
+      });
+      if (prefs.showStaff !== false) {
+        practiceStaff.renderSequence(lastPracticeStaff.columns, lastPracticeStaff.activeSlot);
+      }
       ['quickLabelMode', 'settingsLabelMode'].forEach((groupId) => {
         $(groupId).querySelectorAll('button').forEach((btn) => {
           btn.classList.toggle('active', btn.dataset.label === mode);
@@ -446,9 +545,41 @@
       prefs.rainbow = enabled;
       Storage.savePrefs(prefs);
       keyboard.setOptions({ rainbow: enabled });
+      freeStaff.setOptions({ rainbow: enabled });
+      practiceStaff.setOptions({ rainbow: enabled });
+      if (prefs.showStaff !== false) {
+        freeStaff.renderChord(
+          keyboard.getActiveUserNotes().length > 0 ? keyboard.getActiveUserNotes() : lastFreeNotes,
+          { ghost: keyboard.getActiveUserNotes().length === 0 }
+        );
+        practiceStaff.renderSequence(lastPracticeStaff.columns, lastPracticeStaff.activeSlot);
+      }
       $('quickRainbowBtn').classList.toggle('active', enabled);
       $('settingsRainbowBtn').classList.toggle('active', enabled);
       $('settingsRainbowBtn').textContent = enabled ? '已开启' : '已关闭';
+    }
+
+    function syncShowStaff(enabled, notify) {
+      prefs.showStaff = !!enabled;
+      Storage.savePrefs(prefs);
+      $('freeStaffCard').hidden = !prefs.showStaff;
+      $('practiceStaffStrip').hidden = !prefs.showStaff;
+      $('quickStaffBtn').classList.toggle('active', prefs.showStaff);
+      $('practiceStaffBtn').classList.toggle('active', prefs.showStaff);
+      $('settingsStaffBtn').classList.toggle('active', prefs.showStaff);
+      $('settingsStaffBtn').textContent = prefs.showStaff ? '已开启' : '已关闭';
+
+      if (prefs.showStaff) {
+        const active = keyboard.getActiveUserNotes();
+        freeStaff.renderChord(active.length > 0 ? active : lastFreeNotes, { ghost: active.length === 0 });
+        practiceStaff.renderSequence(lastPracticeStaff.columns, lastPracticeStaff.activeSlot);
+      }
+      if (currentMode === 'practice') {
+        window.requestAnimationFrame(() => waterfall.resize());
+      }
+      if (notify) {
+        showToast(prefs.showStaff ? '已开启五线谱同步显示' : '已隐藏同步五线谱');
+      }
     }
 
     function syncSustain(enabled, notify) {
@@ -651,9 +782,12 @@
       });
     });
 
-    // Rainbow toggles
+    // Rainbow & Staff toggles
     $('quickRainbowBtn').addEventListener('click', () => syncRainbow(!prefs.rainbow));
     $('settingsRainbowBtn').addEventListener('click', () => syncRainbow(!prefs.rainbow));
+    $('quickStaffBtn').addEventListener('click', () => syncShowStaff(!prefs.showStaff, true));
+    $('practiceStaffBtn').addEventListener('click', () => syncShowStaff(!prefs.showStaff, true));
+    $('settingsStaffBtn').addEventListener('click', () => syncShowStaff(!prefs.showStaff, true));
 
     // Octave shift
     function notifyOctaveChange() {
@@ -1098,6 +1232,7 @@
     syncKeySizeButtons(prefs.keySize);
     syncLabelMode(prefs.labelMode);
     syncRainbow(prefs.rainbow);
+    syncShowStaff(prefs.showStaff !== false, false);
     syncSustain(!!prefs.sustain, false);
     syncLockLandscape(prefs.lockLandscape !== false, false);
     updateRecordingsUi(false, null);

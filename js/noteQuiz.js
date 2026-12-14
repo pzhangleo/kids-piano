@@ -13,7 +13,7 @@
         onStarEarned: function () {},
       }, callbacks || {});
 
-      this.quizType = 'visual'; // 'visual' | 'ear'
+      this.quizType = 'visual'; // 'visual' | 'staff' | 'ear'
       this.active = false;
       this.targetMidi = null;
       this.streak = 0;
@@ -22,7 +22,7 @@
     }
 
     setType(type) {
-      this.quizType = type === 'ear' ? 'ear' : 'visual';
+      this.quizType = type === 'ear' ? 'ear' : type === 'staff' ? 'staff' : 'visual';
       if (this.active) {
         this.nextQuestion();
       }
@@ -90,8 +90,8 @@
     handleUserNoteOn(midi) {
       if (!this.active || this.targetMidi === null || this.nextTimer) return;
 
-      // In visual mode, accept any octave matching the same pitch class (so kids aren't penalized for pressing C5 instead of C4 when prompt says "Do")
-      // In ear mode, match exact pitch (or same pitch class if 8-key)
+      // In visual mode, accept any octave matching the same pitch class.
+      // In staff & ear modes, match exact pitch so kids learn exact staff positions (e.g. C4 vs C5).
       const isCorrect =
         this.quizType === 'visual'
           ? MT.getPitchClass(midi) === MT.getPitchClass(this.targetMidi)
@@ -105,14 +105,19 @@
           this.cb.onStarEarned(1);
         }
 
+        const targetInfo = MT.describeNote(this.targetMidi);
         const msg = earnedStar
           ? '太棒了！再得 1 颗小星星 ★'
-          : this.streak >= 3
-            ? '连续答对 ' + this.streak + ' 题，继续保持！'
-            : '答对啦！';
+          : this.quizType === 'staff'
+            ? '答对啦！这是 ' + targetInfo.solfege + '（' + targetInfo.name + '）'
+            : this.streak >= 3
+              ? '连续答对 ' + this.streak + ' 题，继续保持！'
+              : '答对啦！';
 
         this.cb.onFeedback({
           correct: true,
+          type: this.quizType,
+          targetMidi: this.targetMidi,
           message: msg,
           streak: this.streak,
           score: this.score,
@@ -121,14 +126,28 @@
         this.nextTimer = window.setTimeout(() => {
           this.nextTimer = null;
           if (this.active) this.nextQuestion();
-        }, 800);
+        }, 850);
       } else {
         this.streak = 0;
         this.keyboard.flashWrong(midi);
         const pressed = MT.describeNote(midi);
+        let msg = '刚才按的是 ' + pressed.solfege + '（' + pressed.jianpu + '），再试一次～';
+        if (this.quizType === 'staff') {
+          if (MT.getPitchClass(midi) === MT.getPitchClass(this.targetMidi)) {
+            msg =
+              midi > this.targetMidi
+                ? '音名对了（' + pressed.solfege + '），但偏高啦，试试更低一点的 ' + pressed.solfege + '～'
+                : '音名对了（' + pressed.solfege + '），但偏低啦，试试更高一点的 ' + pressed.solfege + '～';
+          } else {
+            msg = '刚才按的是 ' + pressed.solfege + '（' + pressed.name + '），再看看五线谱位置～';
+          }
+        }
         this.cb.onFeedback({
           correct: false,
-          message: '刚才按的是 ' + pressed.solfege + '（' + pressed.jianpu + '），再试一次～',
+          type: this.quizType,
+          targetMidi: this.targetMidi,
+          wrongMidi: midi,
+          message: msg,
           streak: this.streak,
           score: this.score,
         });

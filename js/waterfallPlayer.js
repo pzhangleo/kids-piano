@@ -16,6 +16,7 @@
         onComplete: function () {},
         onLoopChange: function () {},
         onCountIn: function () {},
+        onStaffUpdate: function () {},
       }, callbacks || {});
 
       this.song = null;
@@ -43,7 +44,9 @@
       this._cachedLanes = null;
       this._cachedKeyRects = new Map();
       this._lastProgressPermille = -1;
+      this._lastStaffKey = '';
       this._dirtyWhileWaiting = true;
+      this.chordGroups = [];
 
       this.beatsVisible = 4.2;
       this.particles = [];
@@ -128,6 +131,7 @@
         if (end > maxEnd) maxEnd = end;
       }
       this.totalBeats = Math.max(1, maxEnd);
+      this.chordGroups = this._buildChordGroups(this.notes);
       this.loopA = null;
       this.loopB = null;
       this._notifyLoopChange();
@@ -148,10 +152,108 @@
       this.keyboard.setTargetNotes([]);
       this.cb.onWaitingChange(false);
       this._lastProgressPermille = -1;
+      this._lastStaffKey = '';
       this._emitProgress(Math.max(0, Math.min(1, this.currentBeat / this.totalBeats)));
       this.cb.onStateChange(false);
       this._dirtyWhileWaiting = true;
+      this._emitStaffSnapshot(true);
       this.render();
+    }
+
+    _buildChordGroups(notes) {
+      const groups = [];
+      for (let i = 0; i < notes.length; i++) {
+        const note = notes[i];
+        const prev = groups.length > 0 ? groups[groups.length - 1] : null;
+        if (prev && Math.abs(note.b - prev.b) <= 0.08) {
+          if (prev.midis.indexOf(note.n) === -1) {
+            prev.midis.push(note.n);
+          }
+          prev.notes.push(note);
+        } else {
+          groups.push({
+            b: note.b,
+            midis: [note.n],
+            notes: [note],
+          });
+        }
+      }
+      return groups;
+    }
+
+    _emitStaffSnapshot(force) {
+      if (!this.chordGroups || this.chordGroups.length === 0) {
+        if (force || this._lastStaffKey !== 'empty') {
+          this._lastStaffKey = 'empty';
+          this.cb.onStaffUpdate([], 0);
+        }
+        return;
+      }
+
+      const groups = this.chordGroups;
+      let focusIdx = 0;
+      let focusIsActive = false;
+
+      if (this.practiceMode === 'demo') {
+        let startedIdx = -1;
+        for (let i = 0; i < groups.length; i++) {
+          if (groups[i].b <= this.currentBeat + 0.04) {
+            startedIdx = i;
+          } else {
+            break;
+          }
+        }
+        if (startedIdx >= 0) {
+          focusIdx = startedIdx;
+          focusIsActive = true;
+        } else {
+          focusIdx = 0;
+          focusIsActive = false;
+        }
+      } else {
+        let found = -1;
+        for (let i = 0; i < groups.length; i++) {
+          const gNotes = groups[i].notes;
+          for (let j = 0; j < gNotes.length; j++) {
+            if (gNotes[j].status === 'pending') {
+              found = i;
+              break;
+            }
+          }
+          if (found !== -1) break;
+        }
+        if (found !== -1) {
+          focusIdx = found;
+          focusIsActive = this.isWaiting || groups[found].b <= this.currentBeat + 0.75;
+        } else {
+          focusIdx = groups.length - 1;
+          focusIsActive = false;
+        }
+      }
+
+      const key = focusIdx + ':' + (focusIsActive ? '1' : '0');
+      if (!force && key === this._lastStaffKey) return;
+      this._lastStaffKey = key;
+
+      const startIdx = Math.max(0, focusIdx - 1);
+      const endIdx = Math.min(groups.length, startIdx + 9);
+      const columns = [];
+      let activeSlot = 0;
+
+      for (let i = startIdx; i < endIdx; i++) {
+        let state = 'upcoming';
+        if (i < focusIdx) state = 'past';
+        else if (i === focusIdx) {
+          state = focusIsActive ? 'active' : 'upcoming';
+          activeSlot = columns.length;
+        }
+        columns.push({
+          midis: groups[i].midis,
+          state: state,
+        });
+      }
+
+      this.cb.onStaffUpdate(columns, activeSlot);
     }
 
     _emitProgress(ratio) {
@@ -177,6 +279,7 @@
       this.cb.onWaitingChange(false);
       this._emitProgress(clamped);
       this._dirtyWhileWaiting = true;
+      this._emitStaffSnapshot(true);
       this.render();
     }
 
@@ -355,6 +458,7 @@
           this._spawnSparkle(midi);
           // Re-check waiting targets immediately
           this._updateWaitTargets();
+          this._emitStaffSnapshot(false);
         } else if (this.isWaiting) {
           this.wrongTaps++;
           this.keyboard.flashWrong(midi);
@@ -583,6 +687,7 @@
 
       const progress = Math.max(0, Math.min(1, this.currentBeat / this.totalBeats));
       this._emitProgress(progress);
+      this._emitStaffSnapshot(false);
 
       // Handle A-B loop wrap seamlessly
       if (this.loopA !== null && this.loopB !== null && this.currentBeat >= this.loopB + 0.15) {

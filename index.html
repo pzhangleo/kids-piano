@@ -15,7 +15,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
-  <link rel="stylesheet" href="styles.css?v=17" />
+  <link rel="stylesheet" href="styles.css?v=18" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -120,8 +120,13 @@
       <section id="stageFree" class="stage-panel active">
         <div class="free-stage-inner">
           <div class="active-note-display" aria-live="polite">
-            <div id="freeNoteMain" class="note-hero">轻轻按下琴键</div>
-            <div id="freeNoteSub" class="note-sub">支持多指同时弹奏与滑动</div>
+            <div class="free-note-text">
+              <div id="freeNoteMain" class="note-hero">轻轻按下琴键</div>
+              <div id="freeNoteSub" class="note-sub">支持多指同时弹奏与滑动</div>
+            </div>
+            <div id="freeStaffCard" class="free-staff-card">
+              <div id="freeStaffView" class="free-staff-view"></div>
+            </div>
           </div>
 
           <div class="quick-bar">
@@ -146,6 +151,7 @@
 
             <div class="quick-group">
               <button id="quickRainbowBtn" class="toggle-pill active" type="button">彩虹键</button>
+              <button id="quickStaffBtn" class="toggle-pill active" type="button" title="显示或隐藏同步五线谱">五线谱</button>
             </div>
 
             <div class="quick-divider" aria-hidden="true"></div>
@@ -188,6 +194,7 @@
 
             <button id="abLoopBtn" class="ghost-btn small" type="button" title="点击设起点A，再点设终点B循环练习">A-B 循环</button>
             <button id="syncMetronomeBtn" class="toggle-pill small-pill" type="button" title="跟随曲目速度开启节拍器">跟拍</button>
+            <button id="practiceStaffBtn" class="toggle-pill small-pill active" type="button" title="显示或隐藏同步五线谱条">五线谱</button>
             <button id="playPauseBtn" class="primary-btn" type="button">开始</button>
             <button id="restartBtn" class="ghost-btn" type="button" title="重新开始">重来</button>
           </div>
@@ -201,6 +208,10 @@
             <div id="practiceLoopMarkerB" class="loop-pin pin-b" hidden>B</div>
             <div id="practiceSeekThumb" class="practice-seek-thumb"></div>
           </div>
+        </div>
+
+        <div id="practiceStaffStrip" class="practice-staff-strip">
+          <div id="practiceStaffView" class="practice-staff-view"></div>
         </div>
 
         <div class="waterfall-container">
@@ -233,6 +244,7 @@
           <div class="quiz-header">
             <div class="seg-control" id="quizTypeControl">
               <button data-qtype="visual" class="active" type="button">看唱名找键</button>
+              <button data-qtype="staff" type="button">看五线谱找键</button>
               <button data-qtype="ear" type="button">听音找键</button>
             </div>
             <div class="quiz-stats">
@@ -242,6 +254,10 @@
           </div>
 
           <div class="quiz-card">
+            <div id="quizStaffWrap" class="quiz-staff-wrap" hidden>
+              <span id="quizStaffBadge" class="quiz-staff-badge">高音谱号</span>
+              <div id="quizStaffView" class="quiz-staff-view"></div>
+            </div>
             <div id="quizPromptMain" class="quiz-prompt-main">Do</div>
             <div id="quizPromptSub" class="quiz-prompt-sub">在下方找到并按下这个琴键</div>
             <div class="quiz-actions">
@@ -329,6 +345,10 @@
         <button id="settingsRainbowBtn" class="toggle-pill active" type="button">已开启</button>
       </div>
       <div class="popover-row inline">
+        <span>五线谱同步显示</span>
+        <button id="settingsStaffBtn" class="toggle-pill active" type="button">已开启</button>
+      </div>
+      <div class="popover-row inline">
         <span>强制横屏显示</span>
         <button id="lockLandscapeBtn" class="toggle-pill active" type="button">已开启</button>
       </div>
@@ -337,7 +357,7 @@
         <input id="volumeSlider" type="range" min="20" max="100" value="85" />
       </div>
       <div class="popover-row inline">
-        <span>当前版本 v17</span>
+        <span>当前版本 v18</span>
         <button id="forceRefreshBtn" class="ghost-btn small" type="button" title="清除页面缓存并拉取最新版本（不影响练琴记录和录音）">强制刷新</button>
       </div>
     </div>
@@ -413,16 +433,17 @@
   </div>
 
   <!-- Scripts (works both via HTTP/NAS and directly via local file://) -->
-  <script src="js/musicTheory.js?v=17"></script>
-  <script src="js/audioEngine.js?v=17"></script>
-  <script src="js/metronome.js?v=17"></script>
-  <script src="js/midiParser.js?v=17"></script>
-  <script src="js/songs.js?v=17"></script>
-  <script src="js/storage.js?v=17"></script>
-  <script src="js/pianoKeyboard.js?v=17"></script>
-  <script src="js/recorder.js?v=17"></script>
-  <script src="js/waterfallPlayer.js?v=17"></script>
-  <script src="js/noteQuiz.js?v=17"></script>
-  <script src="js/app.js?v=17"></script>
+  <script src="js/musicTheory.js?v=18"></script>
+  <script src="js/audioEngine.js?v=18"></script>
+  <script src="js/metronome.js?v=18"></script>
+  <script src="js/midiParser.js?v=18"></script>
+  <script src="js/songs.js?v=18"></script>
+  <script src="js/storage.js?v=18"></script>
+  <script src="js/pianoKeyboard.js?v=18"></script>
+  <script src="js/staffView.js?v=18"></script>
+  <script src="js/recorder.js?v=18"></script>
+  <script src="js/waterfallPlayer.js?v=18"></script>
+  <script src="js/noteQuiz.js?v=18"></script>
+  <script src="js/app.js?v=18"></script>
 </body>
 </html>

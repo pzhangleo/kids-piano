@@ -15,6 +15,7 @@
     volume: 0.85,
     sustain: false,
     lockLandscape: true,
+    showStaff: true,
   };
 
   function getTodayKey() {
